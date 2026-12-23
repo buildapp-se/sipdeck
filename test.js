@@ -267,6 +267,7 @@ check(matchesSearch(searchHay, 'tequila'), 'matchesSearch: ingredient match');
 check(matchesSearch(searchHay, '  '), 'matchesSearch: blank query matches everything');
 check(matchesSearch(searchHay, ''), 'matchesSearch: empty query matches everything');
 check(matchesSearch('piña colada', 'Pina') && matchesSearch('jordgubbsbål', 'bål') && matchesSearch('cachaça', 'cachaça'), 'matchesSearch: accents do not matter');
+check(!matchesSearch('rom och cola', 'öl') && matchesSearch('Ingefärsöl'.toLowerCase(), 'Öl') && !matchesSearch('snowball', 'bål'), 'matchesSearch: å, ä and ö are letters of their own');
 check(!matchesSearch(searchHay, 'vodka'), 'matchesSearch: no match rejects');
 
 // ---------- F1 variants ----------
@@ -543,7 +544,7 @@ check(appSource.includes('if (navigator.vibrate) navigator.vibrate(12);'), 'deck
 // T6: own authDomain on buildapp.se (same site, so a redirect survives blocked third-party storage),
 // and only an installed app redirects; a normal tab keeps the popup
 check(appSource.includes("authDomain: 'sipdeck.buildapp.se'"), 'auth: authDomain is sipdeck.buildapp.se');
-check(/if \(matchMedia\('\(display-mode: standalone\)'\)\.matches \|\| navigator\.standalone\) await fb\.signInWithRedirect\(fb\.auth, provider\);\s*else await fb\.signInWithPopup\(fb\.auth, provider\);/.test(appSource),
+check(/if \(matchMedia\('\(display-mode: standalone\)'\)\.matches \|\| navigator\.standalone\) \{\s*redirecting = true;\s*await fb\.signInWithRedirect\(fb\.auth, provider\);\s*\}\s*else await fb\.signInWithPopup\(fb\.auth, provider\);/.test(appSource),
   'auth: Google redirects in standalone display mode, popup otherwise');
 check(appSource.includes('fb.getRedirectResult(fb.auth).catch(') && appSource.includes("'auth/redirect-cancelled-by-user'"),
   'auth: redirect result is read at start and a cancelled redirect is not an error');

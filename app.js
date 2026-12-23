@@ -493,8 +493,9 @@ function searchHaystack(drink, ingredientNames) {
 }
 
 function matchesSearch(haystack, query) {
-  const q = fold(query).trim(); // "pina colada" finds Piña Colada
-  return !q || fold(haystack).indexOf(q) !== -1;
+  const q = (query || '').trim().toLowerCase();
+  // "pina colada" finds Piña Colada, but å, ä and ö are letters of their own: "öl" must not find every cola
+  return !q || haystack.includes(q) || fold(haystack).includes(/[åäö]/.test(q) ? q : fold(q));
 }
 
 function missingIngredients(drink, pantry, ings) {
@@ -1061,6 +1062,7 @@ if (typeof document !== 'undefined') (function () {
   let redirectError = ''; // a failed Google redirect reports on the next start, shown until the next account action
   const API = 'https://sipdeck-api.sipdeck.workers.dev';
   const AUTH_KEY = KEY + '-auth';
+  let redirecting = false; // leaving for Google: the mark must still be there on return, or nobody picks the sign-in up
 
   async function ensureFirebase() {
     if (fb) return fb;
@@ -1207,7 +1209,7 @@ if (typeof document !== 'undefined') (function () {
         if (localStorage.getItem(AUTH_KEY) === '1') { // own drinks stay on the account, not in a shared browser
           clearCustom();
         }
-        localStorage.removeItem(AUTH_KEY);
+        if (!redirecting) localStorage.removeItem(AUTH_KEY);
         clearTimeout(pushTimer);
         syncUid = syncBase = syncEtag = null;
         mySuggestions = {};
@@ -1377,7 +1379,7 @@ if (typeof document !== 'undefined') (function () {
   let favChecked = new Set(); // mixing progress for the open favorite; resets when it closes
   let favHistoryEntry = false; // true only when this session opened detail from the favorite list
   let makeableOnly = false; // transient deck mode; pantry itself is the persisted source of truth
-  let searchFromApp = false; // reached from another page of the app, so there is one to go back to
+  let searchFromApp = false; // opened with the search button, so there is a page to go back to
   let searchQuery = ''; // transient #/sok input; cleared whenever the route leaves search
   let pantryQuery = ''; // transient pantry filter; cleared whenever the route leaves the pantry
   let almostAll = false; // "Nästan klart" expanded; kept while the pantry is open
@@ -1772,10 +1774,12 @@ if (typeof document !== 'undefined') (function () {
         save();
         updateNav();
         ensureQueue();
-        deckQueue = [id].concat(deckQueue.filter(x => x !== id));
+        if (db.drinks.some(d => d.id === id)) deckQueue = [id].concat(deckQueue.filter(x => x !== id)); // an own drink is gone after a sign-out
         flippedId = null;
-        if ($('#deck')) promoteDeck(null);
-        else render();
+        if (!$('#deck')) return render();
+        promoteDeck(null);
+        const back = $('#deck .card[data-depth="0"]');
+        if (back) back.focus({ preventScroll: true }); // the pressed button is hidden, and arrow keys on it do nothing
       });
     } else { // skip (A2): to the back of the deck, nothing is ever dismissed
       deckQueue = advanceQueue(deckQueue, false);
@@ -2798,9 +2802,12 @@ if (typeof document !== 'undefined') (function () {
     const el = document.activeElement, view = $('#view');
     const attrs = view.contains(el) ? Array.from(el.attributes).filter(a => a.name === 'id' || a.name.startsWith('data-')) : [];
     const same = el && el.tagName + attrs.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+    const from = el && el.selectionStart, to = el && el.selectionEnd; // the caret, or the next letters land first
     return () => {
-      const next = attrs.length && !el.isConnected && view.querySelector(same);
-      if (next) next.focus({ preventScroll: true });
+      const next = view.contains(el) ? el : attrs.length && view.querySelector(same);
+      if (!next || document.activeElement === el) return;
+      next.focus({ preventScroll: true });
+      if (Number.isInteger(from)) next.setSelectionRange(from, to);
     };
   }
 
@@ -2823,8 +2830,6 @@ if (typeof document !== 'undefined') (function () {
     else if (!isWheel && wheelVisitActive && detailId === null) resetWheelVisit(); // survives fav detail peek
     document.body.classList.toggle('wheel-mode', isWheel);
     document.body.classList.toggle('search-mode', route.view === viewSearch);
-    // coming back from a drink opened in search says nothing about how search itself was reached
-    if (route.view === viewSearch && hash !== lastRouteHash && !/^#\/(favoriter|drink)\/./.test(lastRouteHash)) searchFromApp = lastRouteHash !== null;
     if (route.view !== viewSearch && detailId === null) searchQuery = ''; // survives fav detail peek
     if (route.view !== viewHome) { pantryQuery = ''; almostAll = false; flaskorNote = ''; }
     else if (hash !== lastRouteHash) refreshFlaskor(); // opening At home fetches the bottles, within the cache window
@@ -2838,15 +2843,11 @@ if (typeof document !== 'undefined') (function () {
       favHistoryEntry = false;
     }
     if (!keepBase) {
-      // a background render (sign-in sync) must not wipe a form being filled in: same form, same fields -> same values
-      const form = $('#view form[data-id]'), kept = form && { id: form.id, key: form.dataset.id,
-        values: Array.from(form.elements, el => /radio|checkbox/.test(el.type) ? el.checked : el.value) };
-      const refocus = keepFocus();
+      // a background render (sign-in sync, another tab) must not touch a form being filled in: the live one stays
+      const form = $('#view form[data-id]'), refocus = keepFocus();
       $('#view').innerHTML = base();
-      const again = kept && $('#' + kept.id);
-      if (again && again.dataset.id === kept.key && again.elements.length === kept.values.length) {
-        Array.from(again.elements).forEach((el, i) => { if (/radio|checkbox/.test(el.type)) el.checked = kept.values[i]; else if (el.type !== 'submit') el.value = kept.values[i]; });
-      }
+      const again = form && $('#' + form.id);
+      if (again && again.dataset.id === form.dataset.id) again.replaceWith(form);
       if (base === viewDeck && db) mountDeck();
       if (base !== viewDeck) $('#view').querySelectorAll('.cocktail-art').forEach(wireArt);
       if (base === viewSearch && matchMedia('(pointer: fine)').matches) $('#searchInput').focus();
@@ -2941,7 +2942,10 @@ if (typeof document !== 'undefined') (function () {
           localStorage.setItem(AUTH_KEY, 'pending'); // not '1': Firebase first reports "nobody", which must not clear a guest's own drinks
           // T6: a popup from an installed iOS app opens outside it and never comes back, so standalone redirects
           const provider = new fb.GoogleAuthProvider();
-          if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) await fb.signInWithRedirect(fb.auth, provider);
+          if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+            redirecting = true;
+            await fb.signInWithRedirect(fb.auth, provider);
+          }
           else await fb.signInWithPopup(fb.auth, provider);
         }
         else if (action === 'link-google') { await fb.linkWithPopup(fbUser, new fb.GoogleAuthProvider()); render(); }
@@ -2965,6 +2969,7 @@ if (typeof document !== 'undefined') (function () {
         }
       } catch (err) {
         showAccountError(err);
+        redirecting = false;
       } finally {
         deletingAccount = false;
       }
@@ -3299,6 +3304,7 @@ if (typeof document !== 'undefined') (function () {
     else wheelOpenedFromHome = true;
   });
   if (localStorage.getItem(AUTH_KEY)) ensureFirebase().catch(() => {});
+  $('#searchEntry').addEventListener('click', () => { searchFromApp = true; });
   window.addEventListener('hashchange', renderRoute);
   // another tab saved: take its version in, or this tab's next save would undo it. Nothing is written here.
   window.addEventListener('storage', e => {

@@ -191,6 +191,7 @@ test('an own drink that never reached the account survives signing out, and only
   await signIn(page, 'a');
   await expect(page.locator('.fav-row .name')).toHaveText('Terrassen');
   await expect.poll(() => (server.drinks.a || []).map(e => e.drink.name)).toEqual(['Terrassen']);
+  await expect.poll(async () => (await stored(page, 'sipdeck.custom'))[0].up).toBe(true); // the answer is in, not only the request
   await signIn(page, null); // uploaded now: nothing is kept behind
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('sipdeck.custom')))).toEqual([]);
 });
@@ -381,4 +382,55 @@ test('deleting the account leaves no own drinks behind in the browser', async ({
   await expect(page.locator('#emailForm')).toBeVisible();
   const keys = await page.evaluate(() => Object.keys(localStorage).filter(k => /custom|sync/.test(k)));
   expect(keys).toEqual([]);
+});
+
+test('search: Back returns to the page the search button was pressed on, also an open drink', async ({ page }) => {
+  await seed(page, { favorites: ['negroni'] });
+  await page.goto('/#/drink/negroni'); // a shared link
+  await page.locator('#searchEntry').click();
+  await page.locator('[data-search-act="back"]').click();
+  await expect(page).toHaveURL(/#\/drink\/negroni$/);
+});
+
+test('typing goes on where it was when a slow sign-in lands', async ({ page }) => {
+  for (const [route, field, first, rest] of [['sok', '#searchInput', 'neg', 'roni'], ['hemma', '#pantrySearch', 'gi', 'n'], ['egen', '[name=name]', 'Terr', 'assen']]) {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const uid = 'u-' + route, tab = await page.context().newPage();
+    await accounts(tab, { state: { [uid]: blob({ favorites: ['margarita'] }) }, hold: call => call === 'GET /state' ? gate : null });
+    await seed(tab, {});
+    await tab.goto('/#/' + route);
+    await signIn(tab, uid);
+    if (route === 'egen') await tab.locator('[data-custom-act="add-line"]').click(); // one line more than a fresh form
+    await tab.locator(field).click();
+    await tab.keyboard.type(first);
+    release();
+    await expect.poll(() => stored(tab, 'sipdeck-sync-' + uid)).not.toBeNull();
+    await tab.waitForTimeout(400);
+    await tab.keyboard.type(rest);
+    await expect(tab.locator(field)).toHaveValue(first + rest);
+    await tab.close();
+  }
+});
+
+test('undo of a saved own drink after signing out leaves a working deck', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await accounts(page, {});
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, {}, [own('egen-1', 'Terrassen')]);
+  await page.goto('/');
+  await signIn(page, 'a');
+  await expect.poll(async () => ((await stored(page, 'sipdeck.custom')) || [{}])[0].up).toBe(true);
+  await page.waitForTimeout(300);
+  const top = page.locator('.card[data-depth="0"]');
+  for (let i = 0; i < 300 && await top.getAttribute('data-id') !== 'egen-1'; i++) await page.keyboard.press('ArrowLeft');
+  await expect(top).toHaveAttribute('data-id', 'egen-1');
+  await page.keyboard.press('ArrowRight');
+  await signIn(page, null);
+  await page.locator('#toast button').click();
+  await expect(top).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(top).toHaveClass(/flipped/);
+  expect(errors).toEqual([]);
 });
