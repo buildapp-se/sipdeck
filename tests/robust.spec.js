@@ -193,3 +193,24 @@ test('an own drink that never reached the account survives signing out, and only
   await signIn(page, null); // uploaded now: nothing is kept behind
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('sipdeck.custom')))).toEqual([]);
 });
+
+test('own drink form refuses what the account would never accept', async ({ page }) => {
+  await seed(page, {});
+  await page.goto('/#/egen');
+  const form = page.locator('#customForm'), line = form.locator('.custom-line').first();
+  await form.getByLabel('Namn').fill('   ');
+  await form.locator('[name=method]').fill('Rör.');
+  await line.locator('[name=ing]').fill('Gin');
+  await line.locator('[name=amount]').fill('4');
+  const save = form.locator('[type=submit]'), error = page.locator('#customError');
+  await save.click();
+  await expect(error).toContainText('Högst 25 ingredienser');
+  await form.getByLabel('Namn').fill('Bålen');
+  await line.locator('[name=amount]').fill('250');
+  await save.click();
+  await expect(error).toBeVisible();
+  await expect(page).toHaveURL(/#\/egen$/);
+  await line.locator('[name=amount]').fill('200');
+  await save.click();
+  await expect(page.locator('.fav-hero .card-name')).toHaveText('Bålen');
+});

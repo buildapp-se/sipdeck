@@ -124,7 +124,8 @@ const STRINGS = {
     custom_add_line: '+ Add ingredient', custom_remove_line: 'Remove ingredient',
     custom_source: 'Source or origin (optional)', custom_source_ph: 'Link or "My own creation"',
     custom_save: 'Save to My drinks', custom_edit: 'Edit', custom_delete: 'Delete',
-    custom_need_line: 'Add at least one ingredient with an amount.', toast_deleted: 'Deleted',
+    custom_need_line: 'Add at least one ingredient with an amount.',
+    custom_limits: 'Fill in a name and a method. At most 25 ingredients, and 200 cl, 2,000 grams or 100 of anything else per line.', toast_deleted: 'Deleted',
     color_clear: 'Clear', color_citrus: 'Citrus yellow', color_red: 'Red', color_green: 'Green', color_amber: 'Amber', color_pink: 'Pink',
     suggest_title: 'Suggest to Sipdeck', suggest_login: 'Suggestions need an account, so you can follow what happens to yours.',
     suggest_login_link: 'Sign in under Settings', suggest_similar: 'Similar to something already here',
@@ -259,7 +260,8 @@ const STRINGS = {
     custom_add_line: '+ Lägg till ingrediens', custom_remove_line: 'Ta bort ingrediens',
     custom_source: 'Källa eller ursprung (valfritt)', custom_source_ph: 'Länk eller "Egen skapelse"',
     custom_save: 'Spara i Mina drinkar', custom_edit: 'Redigera', custom_delete: 'Radera',
-    custom_need_line: 'Lägg till minst en ingrediens med mängd.', toast_deleted: 'Raderad',
+    custom_need_line: 'Lägg till minst en ingrediens med mängd.',
+    custom_limits: 'Fyll i namn och gör så här. Högst 25 ingredienser, och 200 cl, 2 000 gram eller 100 av annat per rad.', toast_deleted: 'Raderad',
     color_clear: 'Klar', color_citrus: 'Citrusgul', color_red: 'Röd', color_green: 'Grön', color_amber: 'Bärnsten', color_pink: 'Rosa',
     suggest_title: 'Föreslå till Sipdeck', suggest_login: 'Förslag kräver ett konto, så att du kan följa vad som händer med ditt.',
     suggest_login_link: 'Logga in under Inställningar', suggest_similar: 'Liknar något som redan finns',
@@ -3074,6 +3076,9 @@ if (typeof document !== 'undefined') (function () {
       const drink = buildCustomDrink({ id, name: f.get('name'), glass: f.get('glass'), color: f.get('color'),
         method: f.get('method'), source: f.get('source'), lines }, db.ingredients);
       if (!drink.ingredients.length || drink.ingredients.some(l => 'ml' in l && !(l.ml > 0))) return fail('custom_need_line');
+      // the Worker's limits (drink-rules.js): past them the drink would never reach the account
+      if (!drink.name || !drink.method.en || drink.ingredients.length > 25 ||
+        drink.ingredients.some(l => (l.ml || l.qty) > ('ml' in l || l.unit === 'gram' ? 2000 : 100))) return fail('custom_limits');
       putCustom(id, drink);
       location.replace('#/favoriter/' + id);
       return;
