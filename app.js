@@ -1659,6 +1659,7 @@ if (typeof document !== 'undefined') (function () {
       card.dataset.depth = depth;
       card.tabIndex = depth === 0 ? 0 : -1;
       card.inert = depth !== 0;
+      if (depth && card.classList.contains('flipped')) setCardFlipped(card, false); // an undo put a card on top of an open one
     });
     const nextCard = Array.from(deckEl.querySelectorAll('.card'))
       .find(el => el !== leavingCard && el.dataset.depth === '0');
@@ -1678,7 +1679,8 @@ if (typeof document !== 'undefined') (function () {
   }
 
   function attachDrag(card) {
-    if (!card) return;
+    if (!card || card.dataset.drag) return; // back on top after an undo: the handlers are already there
+    card.dataset.drag = 'on';
     const cues = ['.tint-save', '.tint-skip', '.swipe-label-save', '.swipe-label-skip'].map(sel => card.querySelector(sel));
     const showCues = (save, skip) => cues.forEach((el, i) => { el.style.opacity = i % 2 ? skip : save; });
     const threshold = () => card.offsetWidth * 0.35;
@@ -1750,18 +1752,21 @@ if (typeof document !== 'undefined') (function () {
     if (seenTop.includes(id)) seenTop.splice(seenTop.indexOf(id), 1);
     if (seenTop.push(id) > 12) seenTop.shift();
     if (dir > 0) { // save (A3): idempotent, out of this cycle; exhaustion reshuffles the full set
-      if (!state.favorites.includes(id)) state.favorites.push(id);
+      const had = state.favorites.includes(id);
+      if (!had) state.favorites.push(id);
       if (navigator.vibrate) navigator.vibrate(12); // progressive: Android only, same call as the wheel landing
       deckQueue = advanceQueue(deckQueue, true);
       save();
       updateNav();
       showToast(t(lang(), 'toast_saved'), () => {
-        state.favorites = state.favorites.filter(x => x !== id);
+        if (!had) state.favorites = state.favorites.filter(x => x !== id);
         save();
         updateNav();
+        ensureQueue();
         deckQueue = [id].concat(deckQueue.filter(x => x !== id));
         flippedId = null;
-        promoteDeck(null);
+        if ($('#deck')) promoteDeck(null);
+        else render();
       });
     } else { // skip (A2): to the back of the deck, nothing is ever dismissed
       deckQueue = advanceQueue(deckQueue, false);

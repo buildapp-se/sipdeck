@@ -239,3 +239,49 @@ test('two open tabs keep each other\'s favorites and own drinks', async ({ page,
   await other.locator('#customForm [type=submit]').click();
   await expect.poll(async () => (await stored(page, 'sipdeck.custom')).length).toBe(2);
 });
+
+test('undo after saving: an earlier favorite stays saved, and the card beneath still opens', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, {});
+  await page.goto('/');
+  const top = page.locator('.card[data-depth="0"]');
+  const id = await top.getAttribute('data-id');
+  await page.evaluate(x => { // saved before, seen again in the deck
+    const s = JSON.parse(localStorage.getItem('sipdeck'));
+    s.favorites = [x];
+    localStorage.setItem('sipdeck', JSON.stringify(s));
+  }, id);
+  await page.reload();
+  await expect(top).toBeVisible();
+  for (let i = 0; i < 300 && await top.getAttribute('data-id') !== id; i++) await page.keyboard.press('ArrowLeft');
+  await expect(top).toHaveAttribute('data-id', id);
+  await page.keyboard.press('ArrowRight');
+  await page.locator('#toast button').click();
+  await expect(top).toHaveAttribute('data-id', id);
+  expect((await stored(page)).favorites).toEqual([id]);
+  await page.keyboard.press('ArrowLeft'); // the card that was on top when Undo was pressed
+  await expect(top).not.toHaveAttribute('data-id', id);
+  await expect(page.locator(`.card[data-id="${id}"][data-leaving]`)).toHaveCount(0);
+  await top.focus();
+  await page.keyboard.press('Enter');
+  await expect(top).toHaveClass(/flipped/);
+});
+
+test('undo with the next card open closes it, and undo from another page works', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, {});
+  await page.goto('/');
+  const top = page.locator('.card[data-depth="0"]');
+  await expect(top).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await top.focus();
+  await page.keyboard.press('Enter');
+  await expect(top).toHaveClass(/flipped/);
+  await page.locator('#toast button').click();
+  await expect(page.locator('.card.flipped')).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await page.locator('#nav a[data-match="#/favoriter"]').click();
+  await expect(page.locator('.fav-row')).toHaveCount(1);
+  await page.locator('#toast button').click();
+  await expect(page.locator('.fav-row')).toHaveCount(0);
+});
