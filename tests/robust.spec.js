@@ -109,3 +109,40 @@ test('the same account still syncs its own removals after signing in again', asy
   await signIn(page, 'a');
   await expect.poll(() => server.state.a.favorites).toEqual(['negroni']);
 });
+
+test('a slow answer after signing out does not bring the account\'s data back', async ({ page }) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const server = { state: { a: blob({ favorites: ['margarita'] }) }, drinks: { a: [own('egen-1', 'Terrassen')] },
+    hold: call => call === 'GET /drinks' ? gate : null };
+  await accounts(page, server);
+  await seed(page, {});
+  await page.goto('/#/favoriter');
+  const asked = page.waitForRequest(r => r.url().endsWith('/drinks') && r.method() === 'GET');
+  await signIn(page, 'a');
+  await asked;
+  await signIn(page, null);
+  release();
+  await page.waitForTimeout(400);
+  expect(await stored(page, 'sipdeck.custom')).toBeNull();
+  await signIn(page, 'b');
+  await expect.poll(() => stored(page, 'sipdeck-sync-b')).not.toBeNull();
+  await page.waitForTimeout(300);
+  expect(server.drinks.b || []).toEqual([]);
+});
+
+test('a slow state answer after signing out does not change the browser', async ({ page }) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const server = { state: { a: blob({ favorites: ['margarita'] }) }, hold: call => call === 'GET /state' ? gate : null };
+  await accounts(page, server);
+  await seed(page, { favorites: ['negroni'] });
+  await page.goto('/#/favoriter');
+  const asked = page.waitForRequest(r => r.url().endsWith('/state') && r.method() === 'GET');
+  await signIn(page, 'a');
+  await asked;
+  await signIn(page, null);
+  release();
+  await page.waitForTimeout(400);
+  expect((await stored(page)).favorites).toEqual(['negroni']);
+});

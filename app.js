@@ -1098,6 +1098,7 @@ if (typeof document !== 'undefined') (function () {
     return fetch(API + path, Object.assign({}, opts, { headers }));
   }
 
+  const still = uid => !!fbUser && fbUser.uid === uid; // an answer that lands after sign-out belongs to nobody here
   const OWNER_KEY = KEY + '-owner'; // the account whose data this browser's state took in last
   function syncKey(uid) { return KEY + '-sync-' + uid; }
   function rememberSync(base, etag) {
@@ -1141,12 +1142,13 @@ if (typeof document !== 'undefined') (function () {
           method: 'PUT', body: JSON.stringify({ state: outgoing, etag: syncEtag }),
         });
         const data = await res.json();
+        if (!still(uid)) return;
         if (res.status === 409 && typeof data.etag === 'string') {
           adoptState(data.state, data.etag);
           again = true;
         } else {
           if (!res.ok || typeof data.etag !== 'string') throw new Error(data.error || 'Synkningen misslyckades.');
-          if (fbUser && fbUser.uid === uid) rememberSync(outgoing, data.etag);
+          rememberSync(outgoing, data.etag);
           again = JSON.stringify(outgoing) !== JSON.stringify(state);
         }
       }
@@ -1156,9 +1158,11 @@ if (typeof document !== 'undefined') (function () {
 
   async function pullState() {
     try {
-      restoreSync(fbUser.uid);
+      const uid = fbUser.uid;
+      restoreSync(uid);
       const res = await authedFetch('/state');
       const data = await res.json();
+      if (!still(uid)) return;
       if (!res.ok || typeof data.etag !== 'string') throw new Error(data.error || 'Synkningen misslyckades.');
       const remote = normalizeState(data.state, lang());
       adoptState(data.state, data.etag);
@@ -1245,9 +1249,10 @@ if (typeof document !== 'undefined') (function () {
       e.drink ? { method: 'PUT', body: JSON.stringify({ drink: e.drink, updatedAt: e.updatedAt }) } : { method: 'DELETE' });
   }
   async function pullCustom() {
-    const res = await authedFetch('/drinks');
+    const uid = fbUser.uid, res = await authedFetch('/drinks');
     if (!res.ok) return; // an API without /drinks keeps own drinks local
     const remote = (await res.json()).drinks;
+    if (!still(uid)) return;
     const newer = custom.filter(e => !remote.some(r => r.id === e.id && r.updatedAt >= e.updatedAt));
     custom = mergeCustom(custom, remote);
     localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
@@ -1255,10 +1260,12 @@ if (typeof document !== 'undefined') (function () {
     await Promise.all(newer.map(pushCustom));
   }
   async function loadMine() {
-    const res = await authedFetch('/suggestions/mine');
+    const uid = fbUser.uid, res = await authedFetch('/suggestions/mine');
     if (!res.ok) return;
+    const list = (await res.json()).suggestions;
+    if (!still(uid)) return;
     mySuggestions = {};
-    (await res.json()).suggestions.forEach(s => { mySuggestions[s.custom_id] = s; });
+    list.forEach(s => { mySuggestions[s.custom_id] = s; });
   }
 
   let wheelData = null, wheelFailed = false, wheelPromise = null;
