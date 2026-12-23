@@ -27,7 +27,8 @@ async function accounts(page, server) {
     export const getAuth = () => ({});
     export const getRedirectResult = async () => null;
     export const onAuthStateChanged = (auth, cb) => {
-      window.signInAs = uid => cb(uid && { uid, email: uid + '@example.com', providerData: [{ providerId: 'password' }], getIdToken: async () => uid });
+      window.signInAs = uid => cb(uid && { uid, email: uid + '@example.com', providerData: [{ providerId: 'password' }], getIdToken: async () => uid,
+        delete: async () => { setTimeout(() => cb(null), 20); } });
     };`)));
   await page.route('https://sipdeck-api.sipdeck.workers.dev/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname, call = req.method() + ' ' + path;
@@ -344,4 +345,40 @@ test('search: plain letters find accented names, and Back works when the page wa
   await direct.goto('/#/sok');
   await direct.locator('[data-search-act="back"]').click();
   await expect(direct.locator('#deck')).toBeVisible();
+});
+
+test('two signed-in tabs: a favorite added in one can be removed in the other', async ({ page, context }) => {
+  const server = {};
+  await accounts(page, server);
+  await seed(page, {});
+  const other = await context.newPage();
+  await accounts(other, server);
+  await page.goto('/#/drink/margarita');
+  await other.goto('/#/drink/margarita');
+  await signIn(page, 'a');
+  await signIn(other, 'a');
+  await expect.poll(() => stored(page, 'sipdeck-sync-a')).not.toBeNull();
+  await page.waitForTimeout(300);
+  await page.locator('[data-act="fav"]').click();
+  await expect.poll(() => (server.state.a || {}).favorites).toEqual(['margarita']);
+  await page.waitForTimeout(300);
+  await other.locator('[data-act="fav"]').click();
+  await expect.poll(() => server.state.a.favorites).toEqual([]);
+  await page.waitForTimeout(1200);
+  expect(server.state.a.favorites).toEqual([]);
+  expect((await stored(page)).favorites).toEqual([]);
+});
+
+test('deleting the account leaves no own drinks behind in the browser', async ({ page }) => {
+  await accounts(page, { refuse: call => call.startsWith('PUT /drinks/') ? 503 : call === 'DELETE /account' ? 200 : 0 });
+  await seed(page, {}, [own('egen-1', 'Terrassen')]);
+  await page.goto('/#/installningar');
+  await signIn(page, 'a');
+  await expect.poll(() => stored(page, 'sipdeck-sync-a')).not.toBeNull();
+  await page.locator('details#account summary').click();
+  await page.locator('[data-acc="delete"]').click();
+  await page.locator('[data-acc="delete-confirm"]').click();
+  await expect(page.locator('#emailForm')).toBeVisible();
+  const keys = await page.evaluate(() => Object.keys(localStorage).filter(k => /custom|sync/.test(k)));
+  expect(keys).toEqual([]);
 });

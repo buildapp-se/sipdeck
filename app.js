@@ -1244,7 +1244,7 @@ if (typeof document !== 'undefined') (function () {
   function clearCustom() {
     const uid = syncUid || localStorage.getItem(OWNER_KEY), key = CUSTOM_KEY + '-' + uid;
     const left = mergeCustom(readCustom(key), custom.filter(e => !e.up));
-    if (uid && left.length && !deletingAccount) localStorage.setItem(key, JSON.stringify(left));
+    if (uid && left.length) localStorage.setItem(key, JSON.stringify(left));
     custom = [];
     localStorage.removeItem(CUSTOM_KEY);
     if (db) applyCustom();
@@ -2959,6 +2959,7 @@ if (typeof document !== 'undefined') (function () {
           dropFlaskor(false);
           localStorage.removeItem(syncKey(user.uid));
           localStorage.removeItem(CUSTOM_KEY + '-' + user.uid);
+          custom.forEach(e => { e.up = true; }); // sign-out must not put anything aside for a deleted account
           localStorage.setItem(OWNER_KEY, '-'); // nobody's, and no trace of the deleted account
           await user.delete();
         }
@@ -3309,7 +3310,10 @@ if (typeof document !== 'undefined') (function () {
     } else if (e.key === CUSTOM_KEY) {
       custom = readCustom(CUSTOM_KEY);
       if (db) applyCustom();
-    } else return;
+    } else {
+      if (syncUid && e.key === syncKey(syncUid)) restoreSync(syncUid); // or a removal here would be merged against the old base and undone
+      return;
+    }
     render();
   });
   window.addEventListener('keydown', e => {

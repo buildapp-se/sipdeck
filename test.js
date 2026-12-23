@@ -536,7 +536,7 @@ const workerSource = fs.readFileSync(path.join(__dirname, 'worker', 'worker.js')
 // Mät LF-storleken, alltså det git lagrar och GitHub Pages levererar. En Windows-
 // arbetskopia checkas ut med CRLF och lägger på ~1,8 kB som aldrig deployas.
 check(Buffer.byteLength(appSource.split('\r').join('')) < 195000, // bumped 190kB -> 195kB 2026-12-23: shared browser, two tabs, blocked storage and focus fixes; bumped 185kB -> 190kB 2026-11-01: alcohol-free and punch chips, serves default, scrollable variant row
-  'bundle budget: app.js stays under 190 kB unminified');
+  'bundle budget: app.js stays under 195 kB unminified');
 check(appSource.includes('deckQueue = freshFirst(shuffle(deckIds()), seenTop);') && appSource.split('seenTop').length === 8,
   'deck: a new shuffle is biased away from the recent top cards of this visit, which live in memory only (declared, read once, written in flyOff)');
 check(appSource.includes('if (navigator.vibrate) navigator.vibrate(12);'), 'deck: saving a card gives one short haptic where supported');
