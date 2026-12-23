@@ -315,3 +315,13 @@ test('keyboard focus stays on the control that was used', async ({ page }) => {
   await expect(page.locator('.fav-row')).toHaveCount(2);
   await expect(page.locator('.fav-row [data-act="fav"]').first()).toBeFocused(); // the next row takes its place
 });
+
+test('a failed catalog load says so on every page, not only in the deck', async ({ page }) => {
+  await seed(page, {});
+  await page.route('**/drinks.json', r => r.abort());
+  for (const route of ['#/favoriter', '#/hemma', '#/egen', '#/sok', '#/med/gin']) {
+    await page.goto('/' + route);
+    await page.reload();
+    await expect(page.locator('#view .empty').first()).toContainText('Kunde inte ladda');
+  }
+});

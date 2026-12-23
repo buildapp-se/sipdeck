@@ -1333,9 +1333,9 @@ if (typeof document !== 'undefined') (function () {
   }
 
   // ---------- views ----------
+  function waitText() { return t(lang(), drinksFailed ? 'deck_error' : 'deck_loading'); } // while there is no catalog
   function viewDeck() {
-    if (drinksFailed) return `<p class="empty">${esc(t(lang(), 'deck_error'))}</p>`;
-    if (!db) return `<p class="empty">${esc(t(lang(), 'deck_loading'))}</p>`;
+    if (!db) return `<p class="empty">${esc(waitText())}</p>`;
     if (!db.drinks.length) return `<p class="empty">${esc(t(lang(), 'deck_empty'))}</p>`;
     const f = state.settings.filters;
     const baseOptions = [`<option value="">${esc(t(lang(), 'settings_filter_base_none'))}</option>`]
@@ -1833,7 +1833,7 @@ if (typeof document !== 'undefined') (function () {
 
   function viewFavorites() {
     const title = `<h1 class="screen-title">${esc(t(lang(), 'favorites_title'))}</h1>`;
-    if (!db) return `${title}<p class="empty">${esc(t(lang(), 'deck_loading'))}</p>`; // ponytail: shared fetch, same loading copy
+    if (!db) return `${title}<p class="empty">${esc(waitText())}</p>`; // ponytail: shared fetch, same loading copy
     const open = favDrink();
     if (favOpenId && !open) favOpenId = null; // favorite id vanished from db: just close, no crash
     if (open) {
@@ -1929,7 +1929,7 @@ if (typeof document !== 'undefined') (function () {
   function viewCustomForm() {
     const id = hid(location.hash, '#/egen/'), d = id && db ? db.drinks.find(x => x.id === id && x.custom) : null;
     const title = `<h1 class="screen-title">${esc(t(lang(), d ? 'custom_edit_title' : 'custom_new_title'))}</h1>`;
-    if (!db) return `${title}<p class="empty">${esc(t(lang(), 'deck_loading'))}</p>`;
+    if (!db) return `${title}<p class="empty">${esc(waitText())}</p>`;
     const glass = d ? d.glass : CUSTOM_GLASSES[0], color = d && d.color ? d.color : 'clear';
     return `${title}<form id="customForm" class="account-form custom-form" data-id="${d ? esc(d.id) : ''}">
       <label>${esc(t(lang(), 'custom_name'))} <input name="name" required maxlength="80" value="${d ? esc(d.name) : ''}"></label>
@@ -1953,7 +1953,7 @@ if (typeof document !== 'undefined') (function () {
   function viewSuggest() {
     const id = hid(location.hash, '#/foresla/'), d = id && db ? db.drinks.find(x => x.id === id && x.custom) : null;
     const title = `<h1 class="screen-title">${esc(t(lang(), 'suggest_title'))}</h1>`;
-    if (!d) return `${title}<p class="empty">${esc(t(lang(), db ? 'search_empty' : 'deck_loading'))}</p>`;
+    if (!d) return `${title}<p class="empty">${esc(db ? t(lang(), 'search_empty') : waitText())}</p>`;
     const head = `${title}<div class="fav-toolbar"><a class="fav-back" href="#/favoriter/${esc(d.id)}">${esc(t(lang(), 'fav_back'))}</a></div>
       <p class="suggest-drink">${esc(d.name)}</p>`;
     if (!fbUser) return `${head}<p class="fav-hint">${esc(t(lang(), 'suggest_login'))}</p>
@@ -2029,7 +2029,7 @@ if (typeof document !== 'undefined') (function () {
 
   function viewHome() {
     const h = key => esc(t(lang(), key)), title = `<h1 class="screen-title">${h('pantry_title')}</h1>`;
-    if (!db) return `${title}<p class="empty">${h('deck_loading')}</p>`;
+    if (!db) return `${title}<p class="empty">${esc(waitText())}</p>`;
     return `<div class="section-head home-head">${title}<button class="pill-btn" data-home-add>${h('home_add')}</button></div>
       <p class="pantry-count" id="pantryCount" role="status">${esc(pantryCountText())}</p>
       <div id="homeHave">${homeHaveMarkup()}</div>
@@ -2246,7 +2246,7 @@ if (typeof document !== 'undefined') (function () {
   function viewWith() {
     const p = new URLSearchParams(hid(location.hash, '#/med/') || ''), h = key => esc(t(lang(), key)), bottle = p.get('n') || '';
     const title = text => `<h1 class="screen-title">${esc(text)}</h1><div class="fav-toolbar"><a class="fav-back" href="#/hemma">${h('nav_pantry')}</a></div>`;
-    if (!db) return `${title(bottle)}<p class="empty">${h('deck_loading')}</p>`;
+    if (!db) return `${title(bottle)}<p class="empty">${esc(waitText())}</p>`;
     let id = p.get('is'), c = null;
     if (!db.ingredients[id]) {
       c = classify({ id: 0, ref: p.get('ref'), kind: p.get('k') || 'spirit', name: bottle, producer: p.get('p'), category: p.get('c'),
@@ -2484,7 +2484,7 @@ if (typeof document !== 'undefined') (function () {
   // F1: direct hits, then variants (a hit opens that variant), then drinks found only through a tag
   function searchResults() {
     const q = searchQuery.trim().toLowerCase();
-    if (!db) return `<p class="empty">${esc(t(lang(), 'deck_loading'))}</p>`;
+    if (!db) return `<p class="empty">${esc(waitText())}</p>`;
     if (!q) return `<p class="empty">${esc(t(lang(), 'search_intro'))}</p>`;
     const direct = [], variants = [], tagged = [], tags = new Set();
     db.drinks.forEach(d => {
