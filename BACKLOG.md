@@ -283,7 +283,7 @@ counts.
 - [ ] Shake-to-shuffle (progressive enhancement only). Haptics on save built 2026-10-06 (`navigator.vibrate(12)` in `flyOff`, Android only; unverified on a real phone). Shake is left: iOS needs a motion-permission prompt, which is a UI decision, and it cannot be verified without a device.
 - [x] (built 2026-11-01) More recipes for well-known drinks.
 - [ ] Homemade syrups as a guide (grenadine, orgeat, demerara): many new recipes use them, Anders Erickson has the recipes (videos CvEDhkR6K14, vGBMrJgjZB4).
-- [ ] Candidates for `bar: true`, each needs a BAR-AUDIT decision: Gin Sour, Screwdriver, Godmother, Negroni Sbagliato, Vodka Martini, Jack & Coke, Vodka Cranberry, Campari Soda, Campari Tonic, Kamikaze.
+- [x] (decided 2026-12-23 on branch `kvot/2026-12-23`, not live until merged: nine set to true, Gin Sour stays false for its egg white, reasons in docs/BAR-AUDIT.md; `node test.js` green) Candidates for `bar: true`, each needs a BAR-AUDIT decision: Gin Sour, Screwdriver, Godmother, Negroni Sbagliato, Vodka Martini, Jack & Coke, Vodka Cranberry, Campari Soda, Campari Tonic, Kamikaze.
 - [x] (shipped 2026-09-25 as F1: `families` in `drinks.json`, `groupFamilies`/`deckCards`, the variant control on the card back) **Variations on a card**: when several drinks are very close to each other, fold them
   into one card as playful variations rather than near-duplicate entries.
 - [x] (built 2026-10-06: from two glasses, the recipe on the card back and in the detail view shows "Sats: 48 cl totalt, 24 cl per glas", in litres from 1 l, with "före toppning" when the recipe has a top-up line; `batchText` in `app.js`) **Batch volumes**: total liquid across X drinks and how much goes in each glass, so a

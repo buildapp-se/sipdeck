@@ -100,9 +100,30 @@ plus editorial judgment for the Swedish krog context.
 | sea-breeze | grapefruit-juice (borderline; juice line at ordinary bars is OJ/cranberry/pineapple/tomato) |
 | champagne-cocktail | champagne |
 
+## Second pass, 2026-12-23: ten candidates from the 2026-11-02 catalog
+
+Same rule and same baseline as above, no new sources. Garnishes are not essential in any of the
+recipes, so they do not decide. Result: **9 set to true, 1 stays false**, 46 `bar: true` in total.
+
+| Drink | Decision | Reason |
+|---|---|---|
+| gin-sour | false | egg-white is essential in this recipe and not reliably prepped |
+| screwdriver | true | vodka, orange juice |
+| godmother | true | vodka, amaretto |
+| negroni-sbagliato | true | Campari, sweet vermouth, prosecco |
+| vodka-martini | true | vodka, dry vermouth (the olive is garnish, unlike the brine in dirty-martini) |
+| jack-coke | true | Tennessee whiskey, cola |
+| vodka-cranberry | true | vodka, cranberry juice |
+| campari-soda | true | Campari, soda water |
+| campari-tonic | true | Campari, tonic |
+| kamikaze | true | vodka, triple sec, lime |
+
+`bar: true` also puts a drink on the wheel, whose wobbly level leaves out everything tagged
+`strong`. Vodka Martini lacked that tag (Dry Martini has it) and got it in the same change.
+
 ## Regression coverage
 
-`test.js` asserts the exact 37-id allowlist; any future flag drift fails the suite.
+`test.js` asserts the exact 46-id allowlist and that every spirit-forward drink on it is tagged `strong`; any future flag drift fails the suite.
 
 Sources: [TouchBistro well drinks list](https://www.touchbistro.com/blog/well-drinks-list/),
 [Lightspeed well drinks](https://www.lightspeedhq.com/blog/well-drinks/),

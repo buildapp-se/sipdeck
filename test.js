@@ -835,17 +835,21 @@ CUSTOM_GLASSES.forEach(glass => Object.keys(CUSTOM_COLORS).forEach(color => {
 });
 // BACKLOG 13 strict normal-bar audit: the exact allowlist, per docs/BAR-AUDIT.md.
 const BAR_ALLOWLIST = ['amaretto-sour', 'americano', 'aperol-spritz', 'black-russian',
-  'bloody-mary', 'blue-lagoon', 'boulevardier', 'caipiroska', 'cosmopolitan', 'cuba-libre',
+  'bloody-mary', 'blue-lagoon', 'boulevardier', 'campari-soda', 'campari-tonic',
+  'caipiroska', 'cosmopolitan', 'cuba-libre',
   'daiquiri', 'dark-n-stormy', 'dry-martini', 'espresso-martini', 'french-connection',
-  'gin-and-tonic', 'gin-fizz', 'godfather', 'irish-coffee', 'lemon-drop-martini',
+  'gin-and-tonic', 'gin-fizz', 'godfather', 'godmother', 'irish-coffee', 'jack-coke', 'kamikaze', 'lemon-drop-martini',
   'long-island-iced-tea', 'lynchburg-lemonade', 'margarita', 'mimosa', 'mint-julep',
-  'mojito', 'moscow-mule', 'negroni', 'old-fashioned', 'rob-roy', 'sex-on-the-beach',
-  'sidecar', 'southside', 'tequila-sunrise', 'whiskey-sour', 'white-lady', 'white-russian'];
+  'mojito', 'moscow-mule', 'negroni', 'negroni-sbagliato', 'old-fashioned', 'rob-roy', 'screwdriver', 'sex-on-the-beach',
+  'sidecar', 'southside', 'tequila-sunrise', 'vodka-cranberry', 'vodka-martini', 'whiskey-sour', 'white-lady', 'white-russian'].sort();
 const barIds = data.drinks.filter(drink => drink.bar).map(drink => drink.id).sort();
-check(barIds.length === 37, 'bar audit: exactly 37 drinks pass the strict normal-bar bar');
+check(barIds.length === 46, 'bar audit: exactly 46 drinks pass the strict normal-bar bar');
 check(barIds.join() === BAR_ALLOWLIST.join(), 'bar audit: allowlist matches docs/BAR-AUDIT.md exactly');
 BAR_ALLOWLIST.forEach(id => check(data.drinks.some(drink => drink.id === id && drink.bar === true),
   `bar audit allowlist: ${id} is bar: true`));
+// the wheel's wobbly level only excludes drinks tagged strong, so an untagged one would be served there
+data.drinks.filter(drink => drink.bar && drink.type === 'spirit-forward').forEach(drink =>
+  check(drink.tags.includes('strong'), `bar audit: spirit-forward ${drink.id} is tagged strong for the wheel`));
 new Set(data.drinks.map(drink => drink.type)).forEach(type => {
   const key = 'type_' + type.replace(/-/g, '_');
   check(t('en', key) !== key && t('sv', key) !== key, `i18n: drink type ${type} resolves in EN + SV`);
