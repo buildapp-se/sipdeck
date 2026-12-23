@@ -168,3 +168,28 @@ test('the deck works while a slow sign-in is still syncing', async ({ page }) =>
   expect(errors).toEqual([]);
   release();
 });
+
+test('an own drink that never reached the account survives signing out, and only that account gets it back', async ({ page }) => {
+  let offline = true;
+  const server = { refuse: call => offline && call.startsWith('PUT /drinks/') ? 503 : 0 };
+  await accounts(page, server);
+  await seed(page, {}, [own('egen-1', 'Terrassen')]);
+  await page.goto('/#/favoriter');
+  await signIn(page, 'a');
+  await expect.poll(() => stored(page, 'sipdeck-sync-a')).not.toBeNull();
+  await expect(page.locator('.fav-row')).toHaveCount(1);
+  await page.waitForTimeout(300);
+  await signIn(page, null);
+  await expect(page.locator('.fav-row')).toHaveCount(0); // not left in sight for the next person
+  offline = false;
+  await signIn(page, 'b');
+  await expect.poll(() => stored(page, 'sipdeck-sync-b')).not.toBeNull();
+  await page.waitForTimeout(300);
+  expect(server.drinks.b || []).toEqual([]);
+  await signIn(page, null);
+  await signIn(page, 'a');
+  await expect(page.locator('.fav-row .name')).toHaveText('Terrassen');
+  await expect.poll(() => (server.drinks.a || []).map(e => e.drink.name)).toEqual(['Terrassen']);
+  await signIn(page, null); // uploaded now: nothing is kept behind
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('sipdeck.custom')))).toEqual([]);
+});

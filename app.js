@@ -1195,9 +1195,7 @@ if (typeof document !== 'undefined') (function () {
       }
       else {
         if (localStorage.getItem(AUTH_KEY) === '1') { // own drinks stay on the account, not in a shared browser
-          custom = [];
-          localStorage.removeItem(CUSTOM_KEY);
-          if (db) applyCustom();
+          clearCustom();
         }
         localStorage.removeItem(AUTH_KEY);
         clearTimeout(pushTimer);
@@ -1223,10 +1221,24 @@ if (typeof document !== 'undefined') (function () {
   // F2: own drinks live outside the state blob (64 kB cap, three-way merge) as {id, drink, updatedAt}
   // entries, one per drink; drink null is a deletion that must win over a stale device too
   const CUSTOM_KEY = 'sipdeck.custom';
-  let custom = [], mySuggestions = {};
-  try { custom = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '[]'); } catch (e) { /* unreadable = none */ }
-  custom = Array.isArray(custom) ? custom.filter(e => e && typeof e.id === 'string' && Number.isFinite(e.updatedAt) &&
-    (e.drink === null || (e.drink && Array.isArray(e.drink.ingredients)))) : [];
+  // and up: true once the account has the entry
+  function readCustom(key) {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { /* unreadable = none */ }
+    return Array.isArray(list) ? list.filter(e => e && typeof e.id === 'string' && Number.isFinite(e.updatedAt) &&
+      (e.drink === null || (e.drink && Array.isArray(e.drink.ingredients)))) : [];
+  }
+  let custom = readCustom(CUSTOM_KEY), mySuggestions = {};
+  function saveCustom() { localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom)); }
+  // sign-out: what the account never got waits under its uid, out of sight, for its next sign-in here
+  function clearCustom() {
+    const uid = syncUid || localStorage.getItem(OWNER_KEY), key = CUSTOM_KEY + '-' + uid;
+    const left = mergeCustom(readCustom(key), custom.filter(e => !e.up));
+    if (uid && left.length && !deletingAccount) localStorage.setItem(key, JSON.stringify(left));
+    custom = [];
+    localStorage.removeItem(CUSTOM_KEY);
+    if (db) applyCustom();
+  }
   function customDrinks() { return custom.filter(e => e.drink).map(e => e.drink); }
   function applyCustom() {
     db.drinks = db.catalog.concat(customDrinks());
@@ -1240,22 +1252,31 @@ if (typeof document !== 'undefined') (function () {
     const old = custom.find(e => e.id === id);
     const entry = { id, drink, updatedAt: Math.max(Date.now(), old ? old.updatedAt + 1 : 0) };
     custom = mergeCustom(custom, [entry]);
-    localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
+    saveCustom();
     applyCustom();
     if (fbUser) pushCustom(entry).catch(() => {}); // offline: the next sign-in's pull uploads it
   }
-  function pushCustom(e) {
-    return authedFetch('/drinks/' + e.id + (e.drink ? '' : '?updatedAt=' + e.updatedAt),
+  async function pushCustom(e) {
+    const res = await authedFetch('/drinks/' + e.id + (e.drink ? '' : '?updatedAt=' + e.updatedAt),
       e.drink ? { method: 'PUT', body: JSON.stringify({ drink: e.drink, updatedAt: e.updatedAt }) } : { method: 'DELETE' });
+    if ((res.ok || res.status === 409) && custom.includes(e)) { e.up = true; saveCustom(); }
   }
   async function pullCustom() {
-    const uid = fbUser.uid, res = await authedFetch('/drinks');
+    const uid = fbUser.uid, left = readCustom(CUSTOM_KEY + '-' + uid);
+    if (left.length) {
+      custom = mergeCustom(custom, left);
+      saveCustom();
+      localStorage.removeItem(CUSTOM_KEY + '-' + uid);
+      if (db) { applyCustom(); render(); }
+    }
+    const res = await authedFetch('/drinks');
     if (!res.ok) return; // an API without /drinks keeps own drinks local
     const remote = (await res.json()).drinks;
     if (!still(uid)) return;
     const newer = custom.filter(e => !remote.some(r => r.id === e.id && r.updatedAt >= e.updatedAt));
     custom = mergeCustom(custom, remote);
-    localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
+    custom.forEach(e => { if (!newer.includes(e)) e.up = true; });
+    saveCustom();
     if (db) { applyCustom(); render(); } // the deck on screen is redealt now, not after the uploads
     await Promise.all(newer.map(pushCustom));
   }
@@ -2903,6 +2924,7 @@ if (typeof document !== 'undefined') (function () {
           if (state.home.flaskor) await flaskorCall('DELETE', '/api/sipdeck/link').catch(() => {});
           dropFlaskor(false);
           localStorage.removeItem(syncKey(user.uid));
+          localStorage.removeItem(CUSTOM_KEY + '-' + user.uid);
           localStorage.setItem(OWNER_KEY, '-'); // nobody's, and no trace of the deleted account
           await user.delete();
         }
