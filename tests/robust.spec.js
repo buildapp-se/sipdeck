@@ -146,3 +146,25 @@ test('a slow state answer after signing out does not change the browser', async 
   await page.waitForTimeout(400);
   expect((await stored(page)).favorites).toEqual(['negroni']);
 });
+
+test('the deck works while a slow sign-in is still syncing', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const server = { drinks: { a: [own('egen-1', 'Terrassen')] }, hold: call => call === 'GET /suggestions/mine' ? gate : null };
+  await accounts(page, server);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, {});
+  await page.goto('/');
+  const top = page.locator('.card[data-depth="0"]');
+  await expect(top).toBeVisible();
+  await signIn(page, 'a');
+  await expect.poll(() => stored(page, 'sipdeck.custom')).not.toBeNull();
+  await top.focus();
+  await page.keyboard.press('Enter');
+  await expect(top).toHaveClass(/flipped/);
+  await page.keyboard.press('ArrowLeft');
+  expect(errors).toEqual([]);
+  release();
+});

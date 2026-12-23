@@ -1256,7 +1256,7 @@ if (typeof document !== 'undefined') (function () {
     const newer = custom.filter(e => !remote.some(r => r.id === e.id && r.updatedAt >= e.updatedAt));
     custom = mergeCustom(custom, remote);
     localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
-    if (db) applyCustom();
+    if (db) { applyCustom(); render(); } // the deck on screen is redealt now, not after the uploads
     await Promise.all(newer.map(pushCustom));
   }
   async function loadMine() {
