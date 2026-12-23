@@ -1098,16 +1098,21 @@ if (typeof document !== 'undefined') (function () {
     return fetch(API + path, Object.assign({}, opts, { headers }));
   }
 
+  const OWNER_KEY = KEY + '-owner'; // the account whose data this browser's state took in last
   function syncKey(uid) { return KEY + '-sync-' + uid; }
   function rememberSync(base, etag) {
     syncBase = normalizeState(base, lang());
     syncEtag = etag;
+    localStorage.setItem(OWNER_KEY, syncUid);
     localStorage.setItem(syncKey(syncUid), JSON.stringify({ base: syncBase, etag }));
   }
   function restoreSync(uid) {
     syncUid = uid;
     syncBase = null;
     syncEtag = null;
+    // what another account's state lacks is not this one's removals: union instead of a three-way merge
+    const owner = localStorage.getItem(OWNER_KEY);
+    if (owner && owner !== uid) return;
     try {
       const saved = JSON.parse(localStorage.getItem(syncKey(uid)) || 'null');
       if (saved && saved.base && typeof saved.etag === 'string') {
@@ -1115,6 +1120,13 @@ if (typeof document !== 'undefined') (function () {
         syncEtag = saved.etag;
       }
     } catch (e) { /* invalid local sync metadata starts a safe first merge */ }
+  }
+
+  function adoptState(serverState, etag) {
+    state = pulledState(state, serverState, syncBase);
+    syncEtag = etag;
+    localStorage.setItem(OWNER_KEY, syncUid);
+    settle();
   }
 
   async function flushState() {
@@ -1130,9 +1142,7 @@ if (typeof document !== 'undefined') (function () {
         });
         const data = await res.json();
         if (res.status === 409 && typeof data.etag === 'string') {
-          state = pulledState(state, data.state, syncBase);
-          syncEtag = data.etag;
-          settle();
+          adoptState(data.state, data.etag);
           again = true;
         } else {
           if (!res.ok || typeof data.etag !== 'string') throw new Error(data.error || 'Synkningen misslyckades.');
@@ -1151,9 +1161,7 @@ if (typeof document !== 'undefined') (function () {
       const data = await res.json();
       if (!res.ok || typeof data.etag !== 'string') throw new Error(data.error || 'Synkningen misslyckades.');
       const remote = normalizeState(data.state, lang());
-      syncEtag = data.etag;
-      state = pulledState(state, data.state, syncBase);
-      settle();
+      adoptState(data.state, data.etag);
       if (JSON.stringify(state) === JSON.stringify(remote)) rememberSync(remote, data.etag);
       else await flushState();
     } catch (e) { /* offline/blocked: stay on local state */ }
@@ -2888,6 +2896,7 @@ if (typeof document !== 'undefined') (function () {
           if (state.home.flaskor) await flaskorCall('DELETE', '/api/sipdeck/link').catch(() => {});
           dropFlaskor(false);
           localStorage.removeItem(syncKey(user.uid));
+          localStorage.setItem(OWNER_KEY, '-'); // nobody's, and no trace of the deleted account
           await user.delete();
         }
       } catch (err) {

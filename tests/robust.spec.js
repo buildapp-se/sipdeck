@@ -78,3 +78,34 @@ test('own drinks made without an account survive a Google sign-in that was close
   await page.waitForFunction(() => window.told);
   expect((await stored(page, 'sipdeck.custom') || []).length).toBe(1);
 });
+
+test('a second account in the same browser never removes the first one\'s favorites', async ({ page }) => {
+  const server = { state: { a: blob({ favorites: ['margarita'] }), b: blob({ favorites: ['negroni'] }) } };
+  await accounts(page, server);
+  await seed(page, {});
+  await page.goto('/#/favoriter');
+  await signIn(page, 'a');
+  await expect(page.locator('.fav-row')).toHaveCount(1);
+  await expect.poll(() => stored(page, 'sipdeck-sync-a')).not.toBeNull();
+  await signIn(page, null);
+  await signIn(page, 'b');
+  await expect.poll(() => server.state.b.favorites.slice().sort()).toEqual(['margarita', 'negroni']);
+  await page.locator('[data-act="fav"][data-id="margarita"]').click();
+  await expect.poll(() => server.state.b.favorites).toEqual(['negroni']);
+  await signIn(page, null);
+  await signIn(page, 'a');
+  await expect.poll(() => server.state.a.favorites.slice().sort()).toEqual(['margarita', 'negroni']);
+});
+
+test('the same account still syncs its own removals after signing in again', async ({ page }) => {
+  const server = { state: { a: blob({ favorites: ['margarita', 'negroni'] }) } };
+  await accounts(page, server);
+  await seed(page, {});
+  await page.goto('/#/favoriter');
+  await signIn(page, 'a');
+  await expect(page.locator('.fav-row')).toHaveCount(2);
+  await signIn(page, null);
+  await page.locator('[data-act="fav"][data-id="margarita"]').click();
+  await signIn(page, 'a');
+  await expect.poll(() => server.state.a.favorites).toEqual(['negroni']);
+});
