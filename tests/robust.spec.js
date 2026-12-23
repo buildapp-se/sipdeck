@@ -325,3 +325,12 @@ test('a failed catalog load says so on every page, not only in the deck', async 
     await expect(page.locator('#view .empty').first()).toContainText('Kunde inte ladda');
   }
 });
+
+test('blocked site storage still gives a working deck', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }));
+  await page.goto('/');
+  const top = page.locator('.card[data-depth="0"]');
+  await expect(top).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.nav-count')).toHaveText('1');
+});

@@ -1041,6 +1041,13 @@ if (typeof document !== 'undefined') (function () {
   const $ = sel => document.querySelector(sel);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // a browser that blocks site data throws on the first touch: then this visit is kept in memory
+  const localStorage = (() => {
+    try { window.localStorage.getItem(KEY); return window.localStorage; } catch (e) {
+      const kept = new Map();
+      return { getItem: k => kept.has(k) ? kept.get(k) : null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: k => { kept.delete(k); } };
+    }
+  })();
   const lang0 = detectLang(navigator.language);
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
