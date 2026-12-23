@@ -341,7 +341,7 @@ Sunt enligt granskningen och stickprov: alla D1-frågor parametriserade och avgr
 ## Kvotbatch 2026-12-23
 
 - [x] `[P2]` (rättat 2026-12-23 på grenen `kvot/2026-12-23`, inte live före merge; test i `tests/other.spec.js`, rött utan ändringen) En öppnad drink visade och annonserade rubriken "Favoriter" även när den inte var sparad, och alla vyer hade sidtiteln "Sipdeck".
-- [ ] `[P1]` **Ägaren:** ja eller nej till merge av `kvot3/2026-12-23`, som innehåller `kvot/2026-12-23`.
+- [ ] `[P1]` **Ägaren:** ja eller nej till merge av `kvot5/2026-12-23`, som innehåller `kvot3/2026-12-23` och `kvot/2026-12-23`.
 
 ## Kvotbatch 2026-12-23, omgång 3
 
@@ -364,6 +364,16 @@ På `kvot3/2026-12-23`, inte live. Varje fynd föll i ett test före rättningen
 - [x] **Egna ingredienser utan latinska bokstäver** fick alla samma id och därmed samma namn.
 - [ ] **Obekräftat:** en `PUT /drinks/:id` som pågår medan kontot raderas kan lämna en rad i `user_drinks`. Läst i koden, inte reproducerat.
 - [ ] **Känd gräns:** över 100 egna drinkar avvisar Workern resten. De finns kvar i webbläsaren, men appen säger inget om det.
+
+## Kvotbatch 2026-12-23, omgång 5
+
+Granskning av dagens ändringar, på `kvot5/2026-12-23`, inte live. Varje rättning har ett test som är rött utan den.
+
+- [x] **Google-inloggning i installerad app gick förlorad vid första försöket.** `sipdeck-auth` togs bort innan sidan lämnades, så Firebase laddades aldrig vid återkomsten. Mätt med riktiga Firebase-biblioteket, felet finns även live (`6ae3d26`).
+- [x] **Sök på "öl" gav 113 drinkar i stället för 8** (fel från omgång 3, å, ä och ö vek sig till a och o). "pina colada" hittar fortfarande Piña Colada.
+- [x] **Tillbaka från sök gick till kortleken** när sökningen öppnades från en drink (fel från omgång 3).
+- [x] **Text kastades om eller försvann när synken landade medan man skrev:** "negroni" blev "ronineg", och ett eget drinkformulär tappade fokus. Fanns före i dag, men omgång 3 ritar om oftare.
+- [x] **Ångra på kortleken:** piltangenter direkt efter kunde ignoreras (intermittent), och ångra av en egen drink efter utloggning kraschade leken.
 
 ## Git history 2026-10-21
 

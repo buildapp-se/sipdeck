@@ -2,10 +2,18 @@
 schemaVersion: 1
 status: active
 currentGoal: At home and the optional Flaskor link (ADR 0001) are live since 2026-10-06, owner QA remains
-nextAction: Owner yes to merge branch kvot3/2026-12-23, which contains kvot/2026-12-23 (merge = live), then owner QA with a real sign-in, the seven points in ../flaskor/HANDOFF.md under 2026-10-06
+nextAction: Owner yes to merge branch kvot5/2026-12-23, which contains kvot3 and kvot (merge = live), then owner QA with a real sign-in, the seven points in ../flaskor/HANDOFF.md under 2026-10-06
 blockers: []
 reviewedAt: 2026-12-23
 ---
+## 2026-12-23, omgång 5: oberoende granskning av dagens ändringar, klar lokalt, **inte live**
+
+Lokal gren `kvot5/2026-12-23`, bygger på `kvot3/2026-12-23` och ersätter den vid merge. Inte pushad: väntar på ägarens ja. Workern är oförändrad. Hela diffen mot `6ae3d26` är läst, och fynden står i BACKLOG §Kvotbatch 2026-12-23, omgång 5.
+
+- **`sipdeck-auth` = `pending`** överlever nu Firebase första "ingen" när en installerad app går till Google (`redirecting` i `app.js`). Markeringen gäller ett försök: är ingen inloggad vid återkomsten tas den bort.
+- **Formulär:** `render()` flyttar tillbaka det levande `form[data-id]` i stället för att kopiera värden. `keepFocus()` återställer även markören.
+- **Verifierat:** `npm test` 18 777 + Worker 48. Playwright 1.64 i Chromium, Firefox, WebKit och två mobilprofiler: 393 av 400 gröna, 3 överhoppade, 4 röda. Tre av de röda är två tester som är röda även på `6ae3d26` med den Playwright-versionen (`custom.spec.js:46` i Firefox, `other.spec.js:13` i WebKit). Det fjärde var intermittent och olika i två körningar: `recipe-controls.spec.js:88` (belastning gav samma symptom på båda versionerna med `ERR_ADDRESS_IN_USE`, alltså slut på lokala portar i datorn) och `robust.spec.js:173` (testet loggade ut före serverns svar, rättat i testet). Riktig Firebase-kod är körd fram till Googles adress, ingen inloggning är gjord. iPhone är inte körd.
+
 ## 2026-12-23, omgång 3: felsökning av hela appen, klar lokalt, **inte live**
 
 Lokal gren `kvot3/2026-12-23`, bygger på `kvot/2026-12-23` och ersätter den vid merge. Inte pushad: väntar på ägarens ja. Workern är oförändrad, så ingen Worker-deploy behövs. Fynden och bevisen står i BACKLOG §Kvotbatch 2026-12-23, omgång 3.
