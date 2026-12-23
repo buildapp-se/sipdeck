@@ -2,10 +2,21 @@
 schemaVersion: 1
 status: active
 currentGoal: At home and the optional Flaskor link (ADR 0001) are live since 2026-10-06, owner QA remains
-nextAction: Owner yes to merge branch kvot/2026-12-23 (merge = live), then owner QA with a real sign-in, the seven points in ../flaskor/HANDOFF.md under 2026-10-06
+nextAction: Owner yes to merge branch kvot3/2026-12-23, which contains kvot/2026-12-23 (merge = live), then owner QA with a real sign-in, the seven points in ../flaskor/HANDOFF.md under 2026-10-06
 blockers: []
 reviewedAt: 2026-12-23
 ---
+## 2026-12-23, omgång 3: felsökning av hela appen, klar lokalt, **inte live**
+
+Lokal gren `kvot3/2026-12-23`, bygger på `kvot/2026-12-23` och ersätter den vid merge. Inte pushad: väntar på ägarens ja. Workern är oförändrad, så ingen Worker-deploy behövs. Fynden och bevisen står i BACKLOG §Kvotbatch 2026-12-23, omgång 3.
+
+- **Nya nycklar i `localStorage`:** `sipdeck-owner` (uid för kontot vars data webbläsaren senast tog in, `-` efter kontoradering) och `sipdeck.custom-<uid>` (egna drinkar som inte hann laddas upp före utloggning, läggs tillbaka vid kontots nästa inloggning). Poster i `sipdeck.custom` får `up: true` när kontot har dem. `sipdeck-auth` kan vara `pending` under ett Google-försök, och bara `1` betyder att någon har varit inloggad. `info.html` version 1.6 beskriver det.
+- **Flikar:** lyssnaren på `storage` tar in vad en annan flik sparat och skriver ingenting själv.
+- **Fokus:** `keepFocus()` hittar samma kontroll igen efter en omritning via `id` och `data-`attribut, så nya knappar i `#view` behöver sådana.
+- **Budget:** taket för `app.js` höjt 190 till 195 kB (agentens val). `app.js?v=1.41`.
+- **Verifierat:** `npm test` 18 776 + Worker 48, e2e 77/77 i installerad Chrome, varav 18 nya i `tests/robust.spec.js`, skärmbilder på 393 och 1 280 px. Firebase och API:t är stubbade i testerna. Riktig inloggning, Firefox, WebKit och iPhone är inte körda.
+- **Fälla:** `python -m http.server` tappar anslutningar även vid tre parallella arbetare (`ERR_CONNECTION_REFUSED`, vyn står kvar på "Delar ut kortleken..."). En `ThreadingHTTPServer` med `request_queue_size = 128` gav inga tapp.
+
 ## 2026-12-23: kvotbatch, klar lokalt, **inte live**
 
 Lokal gren `kvot/2026-12-23` (från `6ae3d26`), inte pushad: merge till `main` når riktiga användare och väntar på ägarens ja.

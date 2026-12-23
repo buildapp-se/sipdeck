@@ -341,7 +341,29 @@ Sunt enligt granskningen och stickprov: alla D1-frågor parametriserade och avgr
 ## Kvotbatch 2026-12-23
 
 - [x] `[P2]` (rättat 2026-12-23 på grenen `kvot/2026-12-23`, inte live före merge; test i `tests/other.spec.js`, rött utan ändringen) En öppnad drink visade och annonserade rubriken "Favoriter" även när den inte var sparad, och alla vyer hade sidtiteln "Sipdeck".
-- [ ] `[P1]` **Ägaren:** ja eller nej till merge av `kvot/2026-12-23`.
+- [ ] `[P1]` **Ägaren:** ja eller nej till merge av `kvot3/2026-12-23`, som innehåller `kvot/2026-12-23`.
+
+## Kvotbatch 2026-12-23, omgång 3
+
+På `kvot3/2026-12-23`, inte live. Varje fynd föll i ett test före rättningen (`tests/robust.spec.js`, belopp och namn i `test.js`).
+
+- [x] **Gästens egna drinkar försvann vid Google-inloggning.** `sipdeck-auth` sattes till `1` före popupen, och Firebase första besked "ingen" tömde då `sipdeck.custom`.
+- [x] **Två konton i samma webbläsare raderade varandras favoriter.** A in och ut, B in, tar bort en favorit, ut, A in: favoriten togs bort även på A:s konto, eftersom A:s gamla synkbas jämfördes med B:s state. Nu blir det en union när ägaren bytts.
+- [x] **Sena svar efter utloggning** lade tillbaka kontots drinkar och favoriter i webbläsaren, och nästa konto laddade upp drinkarna.
+- [x] **Kortleken slutade svara under en långsam inloggning** tills allt synkat klart (`deckQueue` var `null`).
+- [x] **Egna drinkar som inte hann laddas upp raderades vid utloggning.** De väntar nu på samma konto. Raderas kontot läggs inget undan.
+- [x] **Formuläret för egna drinkar tog emot vad Workern avvisar** (bara blanksteg som namn, över 200 cl, över 100 stycken, över 25 rader), så drinken synkades aldrig och ingen fick veta det.
+- [x] **Två flikar skrev över varandras favoriter och egna drinkar.**
+- [x] **Ångra på kortleken:** tog bort en favorit som redan var sparad, gjorde att kortet under inte gick att öppna (dubbla lyssnare), lämnade ett öppet kort under och uppdaterade inte Favoriter.
+- [x] **Räknaren i menyn** räknade raderade egna drinkar.
+- [x] **Tangentbordsfokus försvann** efter filterchip, basspritsval och spara eller ta bort favorit.
+- [x] **"0 cl" och "0 st" i recept:** 11 rader i sju recept, till exempel salt i Virgin Mary och frukt i Sangria för ett glas. För små mängder visas i ml.
+- [x] **Misslyckad laddning av katalogen** visade "Delar ut kortleken..." för alltid på alla sidor utom kortleken.
+- [x] **Blockerad webbplatslagring** gav en tom sida. Nu fungerar besöket ur minnet.
+- [x] **Sök:** "pina colada" hittade inte Piña Colada. Tillbaka på en direktöppnad söksida lämnade appen.
+- [x] **Egna ingredienser utan latinska bokstäver** fick alla samma id och därmed samma namn.
+- [ ] **Obekräftat:** en `PUT /drinks/:id` som pågår medan kontot raderas kan lämna en rad i `user_drinks`. Läst i koden, inte reproducerat.
+- [ ] **Känd gräns:** över 100 egna drinkar avvisar Workern resten. De finns kvar i webbläsaren, men appen säger inget om det.
 
 ## Git history 2026-10-21
 

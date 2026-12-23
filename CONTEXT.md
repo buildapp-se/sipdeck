@@ -158,7 +158,7 @@ _Avoid_: Flick, throw
 
 ## Audits
 Read by the cockpit Audits tab. One `- Label: YYYY-MM-DD, result` per check; conventions in elwyn-dash `docs/security.md`.
-- OWASP Top 10: 2026-10-20, warn, code review only (Gemini 4 Argon, verified by Claude), no live probe; 0 high, 0 medium open (both fixed and deployed 2026-10-21), low 1a fixed 2026-10-22, CSP frame-src fixed 2026-12-23 (live when `kvot/2026-12-23` is merged); BACKLOG §OWASP-granskning 2026-10-20
+- OWASP Top 10: 2026-12-23, warn, code review of app.js and the Worker by Claude, no live probe. Checked: access control (every Worker route scoped to the token's uid), injection (bound SQL, escaped markup), insecure design (shared browser, late answers, two tabs): 0 open, account mix-ups fixed on `kvot3/2026-12-23` together with CSP frame-src, live when merged. Not rechecked since 2026-10-20: the other areas; BACKLOG §Kvotbatch 2026-12-23, omgång 3 and §OWASP-granskning 2026-10-20
 - Git history: 2026-10-22, warn, 1 open: the owner's private Gmail in worker.js, wrangler.toml, worker.test.mjs and firebase.json; a family member's first name removed by history rewrite 2026-10-22 (still reachable via GitHub PR refs); BACKLOG §Git history 2026-10-21
 - Headers: 2026-09-16, pass, 6 of 6 on buildapp.se via a host-scoped Transform Rule on the zone, measured after the change
 - TLS: 2026-09-16, pass, SSL Labs A+ on buildapp.se, TLS 1.2 minimum and HSTS since today
