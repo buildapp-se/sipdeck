@@ -338,6 +338,11 @@ Kodgranskning av `5df59d8` (origin/main plus Playwright-uppdateringen) med Gemin
 
 Sunt enligt granskningen och stickprov: alla D1-frågor parametriserade och avgränsade av `claims.sub`; JWT med fast RS256 och `aud`/`iss`/`exp`/`iat`/`auth_time`; admin-token jämförs som SHA-256; `esc()` på allt i `innerHTML`; CORS `*` utan cookies; storleksgränser på alla PUT/POST; ingen SSRF.
 
+## Kvotbatch 2026-12-23
+
+- [x] `[P2]` (rättat 2026-12-23 på grenen `kvot/2026-12-23`, inte live före merge; test i `tests/other.spec.js`, rött utan ändringen) En öppnad drink visade och annonserade rubriken "Favoriter" även när den inte var sparad, och alla vyer hade sidtiteln "Sipdeck".
+- [ ] `[P1]` **Ägaren:** ja eller nej till merge av `kvot/2026-12-23`.
+
 ## Git history 2026-10-21
 
 Unika tillagda rader i alla 160 commits (utan låsfiler, bilder och katalog) granskade av Gemini 4 Argon (`tools/history-lane.mjs` i aifabriken, 591 s, 433 000 tokens), kontrollerade av Claude med `git log -S` och `git grep`. Repot är publikt. Inga lösenord, nycklar, telefonnummer eller adresser.

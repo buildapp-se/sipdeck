@@ -189,3 +189,15 @@ for (const width of [390, 430]) {
     await expect(page.locator('[data-chip="all"] .amount')).toHaveText(String(gin));
   });
 }
+
+test('an open drink is the heading, the page title and the announcement, never "Favorites"', async ({ page }) => {
+  await page.goto('/#/sok');
+  await expect(page).toHaveTitle(/^(Search|Sök) · Sipdeck$/);
+  await page.locator('#searchInput').fill('fish house');
+  await page.locator('.fav-open[data-id="fish-house-punch"]').click();
+  await expect(page.locator('h1')).toHaveText('Fish House Punch'); // reached from search, not saved
+  await expect(page).toHaveTitle('Fish House Punch · Sipdeck');
+  await expect(page.locator('#routeLive')).toHaveText('Fish House Punch');
+  await page.goto('/#/');
+  await expect(page).toHaveTitle('Sipdeck');
+});

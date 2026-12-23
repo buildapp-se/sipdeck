@@ -2,10 +2,19 @@
 schemaVersion: 1
 status: active
 currentGoal: At home and the optional Flaskor link (ADR 0001) are live since 2026-10-06, owner QA remains
-nextAction: Owner QA with a real sign-in, the seven points in ../flaskor/HANDOFF.md under 2026-10-06
+nextAction: Owner yes to merge branch kvot/2026-12-23 (merge = live), then owner QA with a real sign-in, the seven points in ../flaskor/HANDOFF.md under 2026-10-06
 blockers: []
-reviewedAt: 2026-11-02
+reviewedAt: 2026-12-23
 ---
+## 2026-12-23: kvotbatch, klar lokalt, **inte live**
+
+Lokal gren `kvot/2026-12-23` (från `6ae3d26`), inte pushad: merge till `main` når riktiga användare och väntar på ägarens ja.
+
+- **Bargranskning:** nio av tio kandidater är nu `bar: true` (46 totalt), Gin Sour inte (äggvita). Skäl per drink i docs/BAR-AUDIT.md. De nio kan därmed komma upp i hjulet. Vodka Martini saknade taggen `strong` och hade annars kunnat komma på nivån "Lite vinglig"; `test.js` kräver nu taggen på alla `spirit-forward` med `bar: true`.
+- **Report-Only-CSP:** `frame-src` pekar på `sipdeck.buildapp.se` och `script-src` tillåter `apis.google.com`. Google-knappen i Chrome med repots `_headers`: tre överträdelser före, noll efter, fram till Googles kontoväljare (ingen inloggning gjord). E-post, synk och en hel Google-inloggning är inte mätta, så **CSP promotion** är fortfarande öppen.
+- **Rubrik på öppnad drink:** en drink från sök, hjul eller delad länk stod under rubriken "Favoriter" även när den inte var sparad, och skärmläsaren annonserade "Favoriter". Nu är drinkens namn sidans `h1`, och `document.title` följer vyn ("Negroni · Sipdeck", kortleken är "Sipdeck"). Fliken Favoriter är fortfarande markerad i menyn. `app.js?v=1.40`.
+- **Verifierat:** `npm test` grönt, e2e 59/59 i installerad Chrome, axe och skärmbilder på 393 och 1 280 px. Firefox och WebKit inte körda, CI gör det på en PR.
+
 **2026-11-02:** kontaktadressen är nu `kontakt@buildapp.se` (förut `kontakt@orgutveckling.se`). Integritetstexten version 1.5.
 
 **Drift:** riktiga användare finns bara på buildapp.se/sipdeck (GitHub Pages från `main`, A-posterna 185.199.108–111.153). sipdeck.pages.dev har aldrig länkats ut; den och grenaliasen `<gren>.sipdeck.pages.dev` är granskningsytor. Merge till `main` är det som går live och det enda som kräver ägarens ja; en deploy till pages.dev behöver inget eget ja (ägaren 2026-09-25).

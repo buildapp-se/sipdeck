@@ -1816,8 +1816,7 @@ if (typeof document !== 'undefined') (function () {
         : `<button class="fav-remove" data-act="fav" data-id="${esc(open.id)}">${esc(t(lang(), state.favorites.includes(open.id) ? 'fav_unfavorite' : 'fav_add'))}</button>`;
       const suggest = !open.custom ? '' : mySuggestions[open.id] ? suggestStatus(mySuggestions[open.id])
         : `<p><a class="pill-btn suggest-open" href="#/foresla/${esc(open.id)}">${esc(t(lang(), 'suggest_title'))}</a></p>`;
-      return `${title}
-        <div class="fav-toolbar">
+      return `<div class="fav-toolbar">
           <button id="favClose" class="fav-back">${esc(t(lang(), 'fav_back'))}</button>
           ${tools}
         </div>
@@ -1825,7 +1824,7 @@ if (typeof document !== 'undefined') (function () {
           <section class="fav-hero">
             ${variantSeg(open, 'fav-act')}
             <div class="fav-detail-art">${artMarkup(open)}</div>
-            <h2 class="card-name">${esc(open.name)}</h2>
+            <h1 class="card-name">${esc(open.name)}</h1>
             <div class="card-meta">${esc(recipeMeta(open, true))}</div>
             <div class="card-tags">${tags}</div>
           </section>
@@ -2801,8 +2800,10 @@ if (typeof document !== 'undefined') (function () {
       $('.wrap').getAnimations().forEach(anim => anim.cancel());
     }
     $('#view').inert = $('header.brand').inert = $('#nav').inert = isWheel;
+    const heading = ((isWheel ? layer : $('#view')).querySelector('h1') || {}).textContent || '';
+    document.title = base === viewDeck && !isWheel || !heading ? 'Sipdeck' : heading + ' · Sipdeck';
     if (hash !== lastRouteHash) { // announce the new screen once per route change, never per re-render
-      if (lastRouteHash !== null) $('#routeLive').textContent = ((isWheel ? layer : $('#view')).querySelector('h1') || {}).textContent || '';
+      if (lastRouteHash !== null) $('#routeLive').textContent = heading;
       lastRouteHash = hash;
     }
     document.documentElement.lang = lang();
