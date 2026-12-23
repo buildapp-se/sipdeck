@@ -985,7 +985,7 @@ function buildCustomDrink(f, ingredients) {
     .forEach(id => [ingredients[id].en, ingredients[id].sv].forEach(n => { if (n) byName[n.toLowerCase()] = id; }));
   const lines = f.lines.filter(l => l.name.trim()).map(l => {
     const name = l.name.trim(), known = byName[name.toLowerCase()], amount = Number(l.amount);
-    const line = { id: known || slugify(name) || 'ingrediens', essential: l.unit !== 'garnish' };
+    const line = { id: known || slugify(name) || 'ingrediens-' + Array.from(name, c => c.codePointAt(0).toString(36)).join('').slice(0, 50), essential: l.unit !== 'garnish' };
     if (ML_PER[l.unit]) line.ml = Math.round(amount * ML_PER[l.unit] * 10) / 10;
     else Object.assign(line, { qty: l.unit === 'top' || !(amount > 0) ? 1 : amount, unit: l.unit });
     if (!known) line.label = name.slice(0, 60);

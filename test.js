@@ -312,6 +312,9 @@ check(built.ingredients[3].id === 'flader' && built.ingredients[3].label === 'Fl
 check(built.source.label === 'Egen skapelse' && !('url' in built.source) &&
   buildCustomDrink({ id: 'egen-x', name: 'X', glass: 'rocks', color: 'red', method: 'M', source: 'https://example.com/r', lines: [] }, {}).source.url === 'https://example.com/r',
   'buildCustomDrink: source is a label, a https link also becomes the url');
+const cyrillic = buildCustomDrink({ id: 'x', name: 'X', glass: 'rocks', color: 'clear', method: 'x', source: '',
+  lines: ['Водка', 'Лимон'].map(name => ({ name, amount: '4', unit: 'cl' })) }, {}).ingredients.map(l => l.id);
+check(cyrillic[0] !== cyrillic[1] && cyrillic.every(id => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) && id.length <= 64), 'buildCustomDrink: names without Latin letters stay apart');
 check(slugify('Äppel  Juice!') === 'appel-juice' && slugify('***') === '', 'slugify: accents folded, kebab-case');
 check(CUSTOM_GLASSES.length === 8 && Object.keys(CUSTOM_COLORS).length === 6 &&
   CUSTOM_GLASSES.every(g => GLASSES.includes(g) && GLASS_SILHOUETTES[g]) && Object.keys(CUSTOM_COLORS).join() === COLORS.join(),
