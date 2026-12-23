@@ -2867,10 +2867,11 @@ if (typeof document !== 'undefined') (function () {
   // labels plus the favorites counter (T8); called on every favorites change without a render()
   function updateNav() {
     const navLabels = { '#/': 'nav_deck', '#/favoriter': 'nav_favorites', '#/hemma': 'nav_pantry', '#/installningar': 'nav_settings' };
+    const count = state.favorites.filter(id => !db || db.drinks.some(d => d.id === id)).length; // as the list: a deleted own drink is not there
     document.querySelectorAll('#nav a').forEach(a => {
       a.textContent = t(lang(), navLabels[a.dataset.match]);
-      if (a.dataset.match === '#/favoriter' && state.favorites.length) {
-        a.insertAdjacentHTML('beforeend', ` <span class="nav-count">${state.favorites.length}</span>`);
+      if (a.dataset.match === '#/favoriter' && count) {
+        a.insertAdjacentHTML('beforeend', ` <span class="nav-count">${count}</span>`);
       }
     });
   }

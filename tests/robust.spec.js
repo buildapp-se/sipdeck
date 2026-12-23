@@ -285,3 +285,10 @@ test('undo with the next card open closes it, and undo from another page works',
   await page.locator('#toast button').click();
   await expect(page.locator('.fav-row')).toHaveCount(0);
 });
+
+test('the favorites counter only counts drinks that still exist', async ({ page }) => {
+  await seed(page, { favorites: ['margarita', 'egen-raderad'] });
+  await page.goto('/#/favoriter');
+  await expect(page.locator('.fav-row')).toHaveCount(1);
+  await expect(page.locator('.nav-count')).toHaveText('1');
+});
