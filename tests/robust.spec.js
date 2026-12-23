@@ -334,3 +334,14 @@ test('blocked site storage still gives a working deck', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('.nav-count')).toHaveText('1');
 });
+
+test('search: plain letters find accented names, and Back works when the page was opened directly', async ({ page }) => {
+  await seed(page, {});
+  await page.goto('/#/sok');
+  await page.locator('#searchInput').fill('pina colada');
+  await expect(page.locator('#searchResults [data-id="pina-colada"]')).toBeVisible();
+  const direct = await page.context().newPage();
+  await direct.goto('/#/sok');
+  await direct.locator('[data-search-act="back"]').click();
+  await expect(direct.locator('#deck')).toBeVisible();
+});

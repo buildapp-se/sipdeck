@@ -266,6 +266,7 @@ check(matchesSearch(searchHay, 'MARGA'), 'matchesSearch: case-insensitive name m
 check(matchesSearch(searchHay, 'tequila'), 'matchesSearch: ingredient match');
 check(matchesSearch(searchHay, '  '), 'matchesSearch: blank query matches everything');
 check(matchesSearch(searchHay, ''), 'matchesSearch: empty query matches everything');
+check(matchesSearch('piña colada', 'Pina') && matchesSearch('jordgubbsbål', 'bål') && matchesSearch('cachaça', 'cachaça'), 'matchesSearch: accents do not matter');
 check(!matchesSearch(searchHay, 'vodka'), 'matchesSearch: no match rejects');
 
 // ---------- F1 variants ----------

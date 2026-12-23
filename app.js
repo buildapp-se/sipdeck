@@ -493,8 +493,8 @@ function searchHaystack(drink, ingredientNames) {
 }
 
 function matchesSearch(haystack, query) {
-  const q = (query || '').trim().toLowerCase();
-  return !q || haystack.indexOf(q) !== -1;
+  const q = fold(query).trim(); // "pina colada" finds Piña Colada
+  return !q || fold(haystack).indexOf(q) !== -1;
 }
 
 function missingIngredients(drink, pantry, ings) {
@@ -1377,6 +1377,7 @@ if (typeof document !== 'undefined') (function () {
   let favChecked = new Set(); // mixing progress for the open favorite; resets when it closes
   let favHistoryEntry = false; // true only when this session opened detail from the favorite list
   let makeableOnly = false; // transient deck mode; pantry itself is the persisted source of truth
+  let searchFromApp = false; // reached from another page of the app, so there is one to go back to
   let searchQuery = ''; // transient #/sok input; cleared whenever the route leaves search
   let pantryQuery = ''; // transient pantry filter; cleared whenever the route leaves the pantry
   let almostAll = false; // "Nästan klart" expanded; kept while the pantry is open
@@ -2822,6 +2823,8 @@ if (typeof document !== 'undefined') (function () {
     else if (!isWheel && wheelVisitActive && detailId === null) resetWheelVisit(); // survives fav detail peek
     document.body.classList.toggle('wheel-mode', isWheel);
     document.body.classList.toggle('search-mode', route.view === viewSearch);
+    // coming back from a drink opened in search says nothing about how search itself was reached
+    if (route.view === viewSearch && hash !== lastRouteHash && !/^#\/(favoriter|drink)\/./.test(lastRouteHash)) searchFromApp = lastRouteHash !== null;
     if (route.view !== viewSearch && detailId === null) searchQuery = ''; // survives fav detail peek
     if (route.view !== viewHome) { pantryQuery = ''; almostAll = false; flaskorNote = ''; }
     else if (hash !== lastRouteHash) refreshFlaskor(); // opening At home fetches the bottles, within the cache window
@@ -3014,7 +3017,11 @@ if (typeof document !== 'undefined') (function () {
       return;
     }
     if (e.target.closest('#favClose')) { closeFavoriteDetail(); return; }
-    if (e.target.closest('[data-search-act="back"]')) { history.back(); return; }
+    if (e.target.closest('[data-search-act="back"]')) { // opened directly, the step back would leave the app
+      if (searchFromApp) history.back();
+      else location.replace('#/');
+      return;
+    }
     const favAction = e.target.closest('[data-fav-act]');
     if (favAction) {
       const s = state.settings;
