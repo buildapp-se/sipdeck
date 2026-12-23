@@ -887,11 +887,12 @@ function glassPlaceholder(glass) {
 function formatAmount(line, servings, unit, lang) {
   if (typeof line.ml === 'number') {
     const rounded = roundForUnit(convert(scaleMl(line.ml, servings), unit), unit);
+    if (!rounded) return `${formatNumber(scaleMl(line.ml, servings), lang)} ml`; // below half a pouring step: the exact ml, never "0 cl"
     const display = unit === 'oz' ? formatOz(rounded, lang) : formatNumber(rounded, lang);
     return `${display} ${unit}`;
   }
   const scaled = line.qty * servings;
-  const rounded = Number.isInteger(scaled) ? scaled : Math.round(scaled * 10) / 10;
+  const rounded = Number.isInteger(scaled) ? scaled : Math.round(scaled * 10) / 10 || scaled;
   return `${formatNumber(rounded, lang)} ${line.unit}`;
 }
 

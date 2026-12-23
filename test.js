@@ -133,6 +133,8 @@ check(formatAmount({ ml: 22, essential: true }, 1, 'ml', 'en') === '20 ml', 'for
 check(formatAmount({ ml: 45, essential: true }, 4, 'cl', 'sv') === '18 cl', 'formatAmount: scaling before rounding (45x4=180ml -> 18 cl)');
 
 // non-convertible passthrough: never converts regardless of active display unit
+check(formatAmount({ ml: 0.5 }, 1, 'cl', 'sv') === '0,5 ml' && formatAmount({ ml: 2.5 }, 1, 'oz', 'en') === '2.5 ml' &&
+  formatAmount({ ml: 0.5 }, 6, 'cl', 'sv') === '0,5 cl', 'formatAmount: too little for a pouring step -> exact ml');
 check(formatAmount({ qty: 2, unit: 'dash', essential: false }, 3, 'cl', 'en') === '6 dash',
   'formatAmount: 2 dashes x 3 servings = 6 dash, unaffected by cl unit');
 check(formatAmount({ qty: 2, unit: 'dash', essential: false }, 3, 'oz', 'en') === '6 dash',
@@ -782,6 +784,8 @@ UNITS.forEach(unit => ['en', 'sv'].forEach(lang =>
 check(data.schema === 2, 'drinks.json: schema === 2');
 check(data.ingredients && typeof data.ingredients === 'object', 'drinks.json: ingredients is a map');
 check(Array.isArray(data.drinks), 'drinks.json: drinks is an array');
+data.drinks.forEach(d => d.ingredients.forEach(l => ['cl', 'ml', 'oz'].forEach(u =>
+  check(!/^0 /.test(formatLineAmount(l, 1, u, 'en')), `${d.id}/${l.id}: never "0" of an ingredient (${u})`))));
 check(wheelData.schema === 1, 'wheel.json: schema === 1');
 check(Array.isArray(wheelData.moods) && wheelData.moods.length === 5,
   'wheel.json: exact five-mood ladder');
