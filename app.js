@@ -2048,11 +2048,13 @@ if (typeof document !== 'undefined') (function () {
   function patchHome() {
     if (makeableOnly) deckQueue = null;
     if (!$('#homeHave')) return;
+    const refocus = keepFocus();
     $('#pantryCount').textContent = pantryCountText();
     $('#homeHave').innerHTML = homeHaveMarkup();
     $('#pantryAlmost').innerHTML = pantryAlmostMarkup();
     $('#homeFlaskor').innerHTML = flaskorMarkup();
     $('#homeShop').innerHTML = shopMarkup();
+    refocus();
   }
 
   function pantryCountText() {
@@ -2782,6 +2784,17 @@ if (typeof document !== 'undefined') (function () {
     $('#wheelEntry').setAttribute('aria-disabled', String(!(db && wheelData)));
   }
 
+  // new markup replaces the focused control: call the returned function afterwards to focus its successor
+  function keepFocus() {
+    const el = document.activeElement, view = $('#view');
+    const attrs = view.contains(el) ? Array.from(el.attributes).filter(a => a.name === 'id' || a.name.startsWith('data-')) : [];
+    const same = el && el.tagName + attrs.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+    return () => {
+      const next = attrs.length && !el.isConnected && view.querySelector(same);
+      if (next) next.focus({ preventScroll: true });
+    };
+  }
+
   let lastRouteHash = null, renderedBase = null;
   function render() {
     requestAnimationFrame(() => centerVariant($('#view')));
@@ -2817,6 +2830,7 @@ if (typeof document !== 'undefined') (function () {
       // a background render (sign-in sync) must not wipe a form being filled in: same form, same fields -> same values
       const form = $('#view form[data-id]'), kept = form && { id: form.id, key: form.dataset.id,
         values: Array.from(form.elements, el => /radio|checkbox/.test(el.type) ? el.checked : el.value) };
+      const refocus = keepFocus();
       $('#view').innerHTML = base();
       const again = kept && $('#' + kept.id);
       if (again && again.dataset.id === kept.key && again.elements.length === kept.values.length) {
@@ -2826,6 +2840,7 @@ if (typeof document !== 'undefined') (function () {
       if (base !== viewDeck) $('#view').querySelectorAll('.cocktail-art').forEach(wireArt);
       if (base === viewSearch && matchMedia('(pointer: fine)').matches) $('#searchInput').focus();
       if ($('#pantrySearch')) filterPantry();
+      if (hash === lastRouteHash) refocus();
       renderedBase = base === viewDeck && !db ? null : base; // a loading deck is redrawn once the data lands
       // page change: only when the route changes, never on a re-render within one. The wheel keeps the
       // deck (keepBase), so opening and closing it never gets here. Search is a fixed overlay inside
@@ -3025,7 +3040,7 @@ if (typeof document !== 'undefined') (function () {
     }
     const favBtn = e.target.closest('[data-act="fav"]');
     if (favBtn) {
-      const id = favBtn.dataset.id;
+      const id = favBtn.dataset.id, favs = () => Array.from($('#view').querySelectorAll('.fav-row [data-act="fav"]')), at = favs().indexOf(favBtn);
       const index = state.favorites.indexOf(id);
       if (index >= 0) {
         state.favorites.splice(index, 1);
@@ -3037,6 +3052,8 @@ if (typeof document !== 'undefined') (function () {
       } else state.favorites.push(id);
       save();
       render();
+      const left = favs();
+      if (at >= 0 && left.length) left[Math.min(at, left.length - 1)].focus({ preventScroll: true }); // the pressed row is gone
       return;
     }
     const row = e.target.closest('.fav-open');

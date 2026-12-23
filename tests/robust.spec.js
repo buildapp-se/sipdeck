@@ -292,3 +292,26 @@ test('the favorites counter only counts drinks that still exist', async ({ page 
   await expect(page.locator('.fav-row')).toHaveCount(1);
   await expect(page.locator('.nav-count')).toHaveText('1');
 });
+
+test('keyboard focus stays on the control that was used', async ({ page }) => {
+  await seed(page, { favorites: ['margarita', 'negroni'] });
+  await page.goto('/');
+  const chip = page.locator('[data-chip="bar"]');
+  await chip.focus();
+  await page.keyboard.press('Enter');
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip).toBeFocused();
+  await page.locator('[data-filter="base"]').focus();
+  await page.locator('[data-filter="base"]').selectOption('gin');
+  await expect(page.locator('[data-filter="base"]')).toBeFocused();
+  await page.goto('/#/drink/daiquiri');
+  await page.locator('[data-act="fav"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-act="fav"]')).toBeFocused();
+  await page.goto('/#/favoriter');
+  await expect(page.locator('.fav-row')).toHaveCount(3);
+  await page.locator('.fav-row [data-act="fav"]').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fav-row')).toHaveCount(2);
+  await expect(page.locator('.fav-row [data-act="fav"]').first()).toBeFocused(); // the next row takes its place
+});
