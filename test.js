@@ -551,6 +551,12 @@ check(headersSource.includes('X-Content-Type-Options: nosniff') &&
   headersSource.includes("frame-ancestors 'none'") &&
   headersSource.includes('Permissions-Policy: camera=(), microphone=(), geolocation=()'),
   'hosting: static responses declare the safe project-scoped security headers');
+// Firebase Auth frames its authDomain and loads gapi, so the two must move together
+const reportOnlyCsp = headersSource.match(/^  Content-Security-Policy-Report-Only: (.*)$/m)[1];
+const authDomain = appSource.match(/^\s*authDomain: '([^']+)'/m)[1];
+check(new RegExp(`frame-src [^;]*https://${authDomain.replace(/\./g, '\\.')}(;| )`).test(reportOnlyCsp) &&
+  /script-src [^;]*https:\/\/apis\.google\.com(;| )/.test(reportOnlyCsp),
+  'hosting: the report-only policy allows the auth domain and apis.google.com');
 check(appSource.includes('el.inert = depth !== 0') &&
   appSource.includes("e.key !== 'Enter' && e.key !== ' '") &&
   appSource.includes('aria-describedby="accError"'),
