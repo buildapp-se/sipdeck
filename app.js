@@ -3261,6 +3261,19 @@ if (typeof document !== 'undefined') (function () {
   });
   if (localStorage.getItem(AUTH_KEY)) ensureFirebase().catch(() => {});
   window.addEventListener('hashchange', renderRoute);
+  // another tab saved: take its version in, or this tab's next save would undo it. Nothing is written here.
+  window.addEventListener('storage', e => {
+    if (e.key === KEY && e.newValue) {
+      const filters = JSON.stringify(state.settings.filters);
+      state = normalizeState(JSON.parse(e.newValue), lang());
+      haveMemo = null;
+      if (JSON.stringify(state.settings.filters) !== filters) deckQueue = flippedId = null;
+    } else if (e.key === CUSTOM_KEY) {
+      custom = readCustom(CUSTOM_KEY);
+      if (db) applyCustom();
+    } else return;
+    render();
+  });
   window.addEventListener('keydown', e => {
     const dir = swipeDirectionForKey(e.key);
     if (!dir || e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;

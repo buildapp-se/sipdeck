@@ -214,3 +214,28 @@ test('own drink form refuses what the account would never accept', async ({ page
   await save.click();
   await expect(page.locator('.fav-hero .card-name')).toHaveText('Bålen');
 });
+
+test('two open tabs keep each other\'s favorites and own drinks', async ({ page, context }) => {
+  await seed(page, {});
+  await page.goto('/#/drink/margarita');
+  const other = await context.newPage();
+  await other.goto('/#/drink/negroni');
+  await expect(other.locator('[data-act="fav"]')).toBeVisible();
+  await page.locator('[data-act="fav"]').click();
+  await expect(other.locator('.nav-count')).toHaveText('1');
+  await other.locator('[data-act="fav"]').click();
+  await expect.poll(async () => (await stored(page)).favorites).toEqual(['margarita', 'negroni']);
+  await expect(page.locator('.nav-count')).toHaveText('2');
+  for (const [tab, name] of [[page, 'Ett'], [other, 'Två']]) {
+    await tab.goto('/#/egen');
+    await tab.locator('[name=name]').fill(name);
+    await tab.locator('[name=method]').fill('Rör.');
+    await tab.locator('[name=ing]').first().fill('Gin');
+    await tab.locator('[name=amount]').first().fill('4');
+  }
+  await page.locator('#customForm [type=submit]').click();
+  await expect.poll(async () => (await stored(other, 'sipdeck.custom') || []).length).toBe(1);
+  await expect(other.locator('[name=name]')).toHaveValue('Två'); // the other tab's half-filled form is left alone
+  await other.locator('#customForm [type=submit]').click();
+  await expect.poll(async () => (await stored(page, 'sipdeck.custom')).length).toBe(2);
+});
