@@ -2868,7 +2868,7 @@ if (typeof document !== 'undefined') (function () {
       try {
         await ensureFirebase();
         if (action === 'google') {
-          localStorage.setItem(AUTH_KEY, '1');
+          localStorage.setItem(AUTH_KEY, 'pending'); // not '1': Firebase first reports "nobody", which must not clear a guest's own drinks
           // T6: a popup from an installed iOS app opens outside it and never comes back, so standalone redirects
           const provider = new fb.GoogleAuthProvider();
           if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) await fb.signInWithRedirect(fb.auth, provider);
@@ -3216,7 +3216,7 @@ if (typeof document !== 'undefined') (function () {
     if (e.currentTarget.getAttribute('aria-disabled') === 'true') e.preventDefault();
     else wheelOpenedFromHome = true;
   });
-  if (localStorage.getItem(AUTH_KEY) === '1') ensureFirebase().catch(() => {});
+  if (localStorage.getItem(AUTH_KEY)) ensureFirebase().catch(() => {});
   window.addEventListener('hashchange', renderRoute);
   window.addEventListener('keydown', e => {
     const dir = swipeDirectionForKey(e.key);

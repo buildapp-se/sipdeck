@@ -1,0 +1,80 @@
+const { test, expect } = require('@playwright/test');
+
+// Shared browsers, two tabs, slow answers and odd input: what must never lose or mix up someone's data.
+// Two fake accounts with one fake server; no request leaves the machine.
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
+const settings = { lang: 'sv', seenFlipHint: true };
+const blob = extra => Object.assign({ v: 1, favorites: [], pantry: [], settings }, extra);
+const own = (id, name, updatedAt = 1) => ({ id, updatedAt, drink: { id, custom: true, name, glass: 'rocks', color: 'amber', bar: false, tags: [],
+  ingredients: [{ id: 'gin', ml: 40, essential: true }], method: { en: 'Rör.' } } });
+
+async function seed(page, state, custom) {
+  await page.addInitScript(([s, c]) => {
+    if (localStorage.getItem('seeded')) return;
+    localStorage.setItem('seeded', '1');
+    localStorage.setItem('sipdeck', JSON.stringify(s));
+    if (c) localStorage.setItem('sipdeck.custom', JSON.stringify(c));
+  }, [blob(state), custom || null]);
+}
+
+// server.state[uid], server.drinks[uid] = entries; server.hold(call) may delay an answer, server.refuse(call) gives a status
+async function accounts(page, server) {
+  server.state = server.state || {};
+  server.drinks = server.drinks || {};
+  const js = body => ({ contentType: 'application/javascript', headers: cors, body });
+  await page.route('https://www.gstatic.com/firebasejs/**/firebase-app.js', r => r.fulfill(js('export const initializeApp = () => ({});')));
+  await page.route('https://www.gstatic.com/firebasejs/**/firebase-auth.js', r => r.fulfill(js(`
+    export const getAuth = () => ({});
+    export const getRedirectResult = async () => null;
+    export const onAuthStateChanged = (auth, cb) => {
+      window.signInAs = uid => cb(uid && { uid, email: uid + '@example.com', providerData: [{ providerId: 'password' }], getIdToken: async () => uid });
+    };`)));
+  await page.route('https://sipdeck-api.sipdeck.workers.dev/**', async route => {
+    const req = route.request(), path = new URL(req.url()).pathname, call = req.method() + ' ' + path;
+    const reply = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(data) }).catch(() => {});
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const uid = req.headers().authorization.slice(7);
+    const status = server.refuse && server.refuse(call, uid);
+    if (status) return reply({ error: 'x' }, status);
+    const etag = () => 'e-' + JSON.stringify(server.state[uid] || null);
+    let answer = { error: 'x' }, code = 404;
+    if (call === 'GET /state') [answer, code] = [{ state: server.state[uid] || null, etag: etag() }, 200];
+    if (call === 'PUT /state') {
+      const body = req.postDataJSON();
+      if (body.etag !== etag()) return reply({ state: server.state[uid] || null, etag: etag() }, 409);
+      server.state[uid] = body.state;
+      [answer, code] = [{ ok: true, etag: etag() }, 200];
+    }
+    if (call === 'GET /drinks') [answer, code] = [{ drinks: (server.drinks[uid] || []).slice() }, 200];
+    if (call.startsWith('PUT /drinks/')) {
+      const id = path.slice(8);
+      server.drinks[uid] = (server.drinks[uid] || []).filter(e => e.id !== id).concat(Object.assign({ id }, req.postDataJSON()));
+      [answer, code] = [{ ok: true }, 200];
+    }
+    if (call === 'GET /suggestions/mine') [answer, code] = [{ suggestions: [] }, 200];
+    if (server.hold) await server.hold(call, uid);
+    return reply(answer, code);
+  });
+  await page.addInitScript(() => localStorage.setItem('sipdeck-auth', '1')); // loads Firebase at start; nobody is signed in yet
+}
+const signIn = async (page, uid) => {
+  await page.waitForFunction(() => window.signInAs);
+  await page.evaluate(u => { window.signInAs(u); }, uid);
+};
+const stored = (page, key = 'sipdeck') => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+
+test('own drinks made without an account survive a Google sign-in that was closed', async ({ page }) => {
+  await seed(page, {}, [own('egen-1', 'Terrassen')]);
+  await page.route('https://www.gstatic.com/firebasejs/**/firebase-app.js', r => r.fulfill({ contentType: 'application/javascript', headers: cors, body: 'export const initializeApp = () => ({});' }));
+  await page.route('https://www.gstatic.com/firebasejs/**/firebase-auth.js', r => r.fulfill({ contentType: 'application/javascript', headers: cors, body: `
+    export const getAuth = () => ({});
+    export class GoogleAuthProvider {}
+    export const getRedirectResult = async () => null;
+    export const onAuthStateChanged = (auth, cb) => setTimeout(() => { cb(null); window.told = true; }, 20); // like Firebase: nobody, first
+    export const signInWithPopup = async () => { throw { code: 'auth/popup-closed-by-user' }; };` }));
+  await page.goto('/#/installningar');
+  await page.locator('details#account summary').click();
+  await page.locator('[data-acc="google"]').click();
+  await page.waitForFunction(() => window.told);
+  expect((await stored(page, 'sipdeck.custom') || []).length).toBe(1);
+});
