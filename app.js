@@ -59,6 +59,7 @@ const STRINGS = {
     shop_title: 'Shopping help', shop_lead: 'What your favorites are missing. Whatever opens the most drinks comes first.',
     shop_opens: 'Opens {names}', shop_needs_one: 'One of several missing for 1 favorite', shop_needs: 'One of several missing for {n} favorites',
     shop_country: 'Where you shop', shop_none: 'Not set', shop_se: 'Sweden', shop_pick: 'Choose product',
+    shop_best: 'Best next bottle', shop_best_many: 'Opens {n} drinks, such as {names}',
     with_title: 'Drinks with {name}', with_choose: 'Sipdeck cannot tell which ingredient this bottle is. Choose one:',
     with_unknown: 'Sipdeck does not know which ingredient this bottle is.', with_none: 'No drink uses that ingredient.', with_can: 'You have the ingredients',
     settings_sync: 'Sync between devices',
@@ -195,6 +196,7 @@ const STRINGS = {
     shop_title: 'Inköpshjälp', shop_lead: 'Det dina favoriter saknar. Det som öppnar flest drinkar står först.',
     shop_opens: 'Öppnar {names}', shop_needs_one: 'En av flera som saknas för 1 favorit', shop_needs: 'En av flera som saknas för {n} favoriter',
     shop_country: 'Inköpsland', shop_none: 'Inte valt', shop_se: 'Sverige', shop_pick: 'Välj produkt',
+    shop_best: 'Bästa nästa flaska', shop_best_many: 'Öppnar {n} drinkar, bland annat {names}',
     with_title: 'Drinkar med {name}', with_choose: 'Sipdeck kan inte avgöra vilken ingrediens flaskan är. Välj en:',
     with_unknown: 'Sipdeck vet inte vilken ingrediens den här flaskan är.', with_none: 'Ingen drink använder den ingrediensen.', with_can: 'Du har ingredienserna',
     settings_sync: 'Synka mellan enheter',
@@ -404,6 +406,19 @@ function shuffle(arr, rng) {
 function freshFirst(ids, recent) {
   const out = ids.filter(id => !recent.includes(id)).concat(ids.filter(id => recent.includes(id)));
   if (out.length > 1 && out[0] === recent[recent.length - 1]) out.push(out.shift());
+  return out;
+}
+
+// the three tags most common among the saved drinks: what this person tends to like
+function likedTags(drinks, favorites) {
+  const counts = {};
+  drinks.filter(d => favorites.includes(d.id)).forEach(d => (d.tags || []).forEach(tag => { counts[tag] = (counts[tag] || 0) + 1; }));
+  return Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 3);
+}
+// every third card is the next one the person probably likes, the rest keep their shuffled order
+function tasteThird(ids, likes) {
+  const rest = ids.slice(), out = [];
+  while (rest.length) out.push(rest.splice(out.length % 3 === 2 ? Math.max(rest.findIndex(likes), 0) : 0, 1)[0]);
   return out;
 }
 
@@ -1024,7 +1039,7 @@ if (typeof module !== 'undefined') module.exports = {
   STRINGS, t, UNITS, detectLang, defaultState, normalizeState, favoriteIdFromHash, drinkIdFromHash,
   scaleMl, convert, roundForUnit, formatNumber, formatOz, formatAmount,
   formatLineAmount, drinkAsText, batchText, citrusText,
-  shuffle, freshFirst, advanceQueue, swipeDirectionForKey, BASE_FILTERS, matchesFilters, canMake, filterDrinks,
+  shuffle, freshFirst, likedTags, tasteThird, advanceQueue, swipeDirectionForKey, BASE_FILTERS, matchesFilters, canMake, filterDrinks,
   groupFamilies, deckCards, variantDiff,
   normalizeHome, coverage, swapFor, bridgeHome, classify, bottleKey, homeSources, homeGives, shopping, fold, onShelf,
   missingIngredients, mergeState, searchHaystack, matchesSearch, ingredientCounts, authErrorKey, AUTH_ERRORS,
@@ -1403,7 +1418,10 @@ if (typeof document !== 'undefined') (function () {
   }
 
   function ensureQueue() {
-    if (!deckQueue || !deckQueue.length) deckQueue = freshFirst(shuffle(deckIds()), seenTop);
+    if (deckQueue && deckQueue.length) return;
+    const tags = likedTags(db.drinks, state.favorites);
+    const liked = new Set(db.drinks.filter(d => !state.favorites.includes(d.id) && (d.tags || []).some(tag => tags.includes(tag))).map(d => d.id));
+    deckQueue = tasteThird(freshFirst(shuffle(deckIds()), seenTop), id => liked.has(id));
   }
 
   // F1: the family around a drink; familyPrimary is null for the primary itself and for standalone drinks
@@ -2081,18 +2099,22 @@ if (typeof document !== 'undefined') (function () {
   function shopMarkup() {
     const h = have(), favs = state.favorites.map(id => db.drinks.find(d => d.id === id)).filter(Boolean);
     const list = shopping(favs, h, db.ingredients).slice(0, 6), se = state.home.country === 'SE';
-    if (!list.length) return '';
+    // over the whole catalog, bar cabinet only; an empty home is "not using it", as for the drinks almost there
+    const best = h.size ? shopping(db.catalog, h, db.ingredients).find(x => x.opens.length && onShelf(db.ingredients[x.id])) : null;
+    if (!list.length && !best) return '';
     const name = id => (db.drinks.find(d => d.id === id) || {}).name;
-    const rows = list.map(x => {
+    const row = (x, why) => {
       const ing = db.ingredients[x.id] || {};
-      const why = x.opens.length ? t(lang(), 'shop_opens').replace('{names}', x.opens.map(name).join(', '))
-        : t(lang(), x.needs.length === 1 ? 'shop_needs_one' : 'shop_needs').replace('{n}', x.needs.length);
       return `<div class="list-card fav-row home-row"><span class="fav-info"><span class="name">${esc(ingName(x.id))}</span><span class="meta">${esc(why)}</span></span>
         ${se && onShelf(ing) ? `<a class="fav-remove" href="${FLASKOR_APP}#/lagg-till?q=${encodeURIComponent(ing.buy || ing.sv)}" target="_blank" rel="noopener">${esc(t(lang(), 'shop_pick'))}</a>` : ''}</div>`;
-    }).join('');
+    };
+    const rows = list.map(x => row(x, x.opens.length ? t(lang(), 'shop_opens').replace('{names}', x.opens.map(name).join(', '))
+      : t(lang(), x.needs.length === 1 ? 'shop_needs_one' : 'shop_needs').replace('{n}', x.needs.length))).join('');
+    const bestRow = best ? `<div id="homeBest"><h3 class="home-sub">${esc(t(lang(), 'shop_best'))}</h3>${row(best, t(lang(), best.opens.length > 3 ? 'shop_best_many' : 'shop_opens')
+      .replace('{n}', best.opens.length).replace('{names}', best.opens.slice(0, 3).map(name).join(', ')))}</div>` : '';
     const country = (code, key) => `<button data-country="${code}" aria-pressed="${state.home.country === code}"${state.home.country === code ? ' class="active"' : ''}>${esc(t(lang(), key))}</button>`;
     return `<h2 class="pantry-almost-title home-shelf">${esc(t(lang(), 'shop_title'))}</h2>
-      <p class="pantry-intro">${esc(t(lang(), 'shop_lead'))}</p>${rows}
+      ${rows && `<p class="pantry-intro">${esc(t(lang(), 'shop_lead'))}</p>${rows}`}${bestRow}
       <div class="home-country"><span>${esc(t(lang(), 'shop_country'))}</span><div class="lang-toggle" role="group" aria-label="${esc(t(lang(), 'shop_country'))}">${country('', 'shop_none')}${country('SE', 'shop_se')}</div></div>`;
   }
 

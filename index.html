@@ -243,6 +243,8 @@ header.brand .wordmark{color:var(--sd-ink);width:84px;height:auto;display:block}
 .toast{position:fixed;left:50%;bottom:calc(4.5rem + env(safe-area-inset-bottom));z-index:20;transform:translateX(-50%);
   display:flex;align-items:center;gap:.4rem;padding:.2rem .3rem .2rem 1rem;border-radius:999px;background:#211B12;color:#FBF7EF;
   box-shadow:var(--sd-shadow);font:500 .85rem/1 var(--sd-font-ui);white-space:nowrap}
+.toast:has(button[hidden]){width:min(26rem,calc(100% - 2rem));padding:.8rem 1rem;border-radius:16px;line-height:1.4;white-space:normal}
+.toast button[hidden],.toast:has(button[hidden]) span::after{display:none}
 .toast[hidden]{display:none}
 .toast span::after{content:" ·"}
 .toast button{min-height:44px;padding:0 .8rem;color:#FBF7EF;font-weight:600;text-decoration:underline;text-underline-offset:3px}

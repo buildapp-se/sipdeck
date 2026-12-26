@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { STRINGS, t, detectLang, defaultState, normalizeState, favoriteIdFromHash, drinkIdFromHash,
-  scaleMl, normalizeServingCount, MAX_SERVINGS, convert, roundForUnit, formatNumber, formatOz, formatAmount, shuffle, freshFirst, advanceQueue,
+  scaleMl, normalizeServingCount, MAX_SERVINGS, convert, roundForUnit, formatNumber, formatOz, formatAmount, shuffle, freshFirst, likedTags, tasteThird, advanceQueue,
   swipeDirectionForKey,
   formatLineAmount, drinkAsText, batchText, citrusText,
   BASE_FILTERS, matchesFilters, canMake, filterDrinks, groupFamilies, deckCards, variantDiff, missingIngredients, mergeState, reconcileState, pulledState,
@@ -218,6 +218,10 @@ check(freshFirst(['c', 'a', 'b'], ['a', 'b', 'c']).join() === 'a,b,c' && freshFi
   'freshFirst: an all-seen deck stays shuffled, only the card just seen is moved off the top');
 check(freshFirst(['a', 'b'], []).join() === 'a,b' && freshFirst([], ['a']).length === 0, 'freshFirst: nothing seen or nothing to order is a no-op');
 const freshIn = ['b', 'a'];
+check(tasteThird(['a', 'b', 'c', 'd', 'e', 'f', 'g'], id => 'fg'.includes(id)).join() === 'a,b,f,c,d,g,e', 'tasteThird: every third card is the next liked one, the rest keep their order');
+check(tasteThird(['a', 'b', 'c', 'd'], () => false).join() === 'a,b,c,d', 'tasteThird: nothing liked leaves the shuffle as it was');
+const tasted = [['x', ['sour', 'dry']], ['y', ['sour']], ['z', ['sweet']]].map(([id, tags]) => ({ id, tags }));
+check(likedTags(tasted, ['x', 'y']).join() === 'sour,dry' && likedTags(tasted, []).length === 0, 'likedTags: the most common tags of the saved drinks, none for a guest without favorites');
 check(freshFirst(freshIn, ['b']).join() === 'a,b' && freshIn.join() === 'b,a', 'freshFirst: does not mutate input');
 const queue = ['a', 'b', 'c'];
 check(advanceQueue(queue, false).join() === 'b,c,a', 'advanceQueue: skip moves top to back');
@@ -539,7 +543,7 @@ const workerSource = fs.readFileSync(path.join(__dirname, 'worker', 'worker.js')
 // arbetskopia checkas ut med CRLF och lägger på ~1,8 kB som aldrig deployas.
 check(Buffer.byteLength(appSource.split('\r').join('')) < 195000, // bumped 190kB -> 195kB 2026-12-23: shared browser, two tabs, blocked storage and focus fixes; bumped 185kB -> 190kB 2026-11-01: alcohol-free and punch chips, serves default, scrollable variant row
   'bundle budget: app.js stays under 195 kB unminified');
-check(appSource.includes('deckQueue = freshFirst(shuffle(deckIds()), seenTop);') && appSource.split('seenTop').length === 8,
+check(appSource.includes('freshFirst(shuffle(deckIds()), seenTop)') && appSource.split('seenTop').length === 8,
   'deck: a new shuffle is biased away from the recent top cards of this visit, which live in memory only (declared, read once, written in flyOff)');
 check(appSource.includes('if (navigator.vibrate) navigator.vibrate(12);'), 'deck: saving a card gives one short haptic where supported');
 // T6: own authDomain on buildapp.se (same site, so a redirect survives blocked third-party storage),

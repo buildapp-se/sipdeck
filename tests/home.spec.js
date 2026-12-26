@@ -348,15 +348,25 @@ test('context link from Flaskor, and shopping help with its own country setting'
   // shopping help: what opens a favorite comes first; the product route exists only once Sweden is chosen
   await page.goto('/#/hemma');
   const shop = page.locator('#homeShop');
-  await expect(shop.locator('.home-row .name')).toHaveText(['Cointreau', 'Mint', 'Triple sec']);
-  await expect(shop.locator('.home-row', { hasText: 'Mint' })).toContainText('Opens Mojito');
+  await expect(shop.locator('> .home-row .name')).toHaveText(['Cointreau', 'Mint', 'Triple sec']);
+  await expect(shop.locator('#homeBest .home-row')).toContainText(/Opens /);
+  await expect(shop.locator('> .home-row', { hasText: 'Mint' })).toContainText('Opens Mojito');
   await expect(shop.locator('a')).toHaveCount(0); // English says nothing about where you shop
   await shop.locator('[data-country="SE"]').click();
   await expect(shop.locator('[data-country="SE"]')).toBeFocused();
-  const pick = shop.locator('.home-row', { hasText: 'Cointreau' }).locator('a');
+  const pick = shop.locator('> .home-row', { hasText: 'Cointreau' }).locator('a');
   await expect(pick).toHaveText('Choose product');
   expect(await pick.getAttribute('href')).toBe('https://buildapp.se/flaskor/#/lagg-till?q=Cointreau'); // a search to choose from, never a set product
-  await expect(shop.locator('.home-row', { hasText: 'Mint' }).locator('a')).toHaveCount(0); // not sold at Systembolaget
+  await expect(shop.locator('> .home-row', { hasText: 'Mint' }).locator('a')).toHaveCount(0); // not sold at Systembolaget
   expect((await stored(page)).home.country).toBe('SE');
   expect((await stored(page)).settings.lang).toBe('en');
+});
+
+test('best next bottle is there without any favorites, and never without something at home', async ({ page }) => {
+  await seed(page, { favorites: [], settings: { lang: 'sv' }, home: { have: ['gin', 'lime', 'sugar-syrup'], seen: [] } });
+  await page.goto('/#/hemma');
+  await expect(page.locator('#homeBest .meta')).toContainText(/^Öppnar (\d+ drinkar, bland annat )?[A-Z]/);
+  await expect(page.locator('#homeShop .pantry-intro')).toHaveCount(0); // the text about favorites has nothing to be about
+  for (const id of ['gin', 'lime', 'sugar-syrup']) await page.locator(`[data-home-remove="${id}"]`).click();
+  await expect(page.locator('#homeShop')).toBeEmpty();
 });
