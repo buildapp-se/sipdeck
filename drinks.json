@@ -8657,7 +8657,7 @@
       "type": "highball",
       "base": "vodka",
       "iba": false,
-      "bar": false,
+      "bar": true,
       "tags": [
         "orange",
         "simple",
@@ -8743,7 +8743,7 @@
       "type": "spirit-forward",
       "base": "vodka",
       "iba": false,
-      "bar": false,
+      "bar": true,
       "tags": [
         "strong",
         "nutty",
@@ -9434,7 +9434,7 @@
       "type": "aromatic",
       "base": "other",
       "iba": false,
-      "bar": false,
+      "bar": true,
       "tags": [
         "bitter",
         "sparkling",
@@ -9591,8 +9591,9 @@
       "type": "spirit-forward",
       "base": "vodka",
       "iba": false,
-      "bar": false,
+      "bar": true,
       "tags": [
+        "strong",
         "dry",
         "stirred",
         "classic"
@@ -9813,7 +9814,7 @@
       "type": "highball",
       "base": "whiskey",
       "iba": false,
-      "bar": false,
+      "bar": true,
       "tags": [
         "cola",
         "simple",
@@ -9848,7 +9849,7 @@
       "type": "highball",
       "base": "vodka",
       "iba": false,
-      "bar": false,
+      "bar": true,
       "tags": [
         "berry",
         "simple",
@@ -9918,7 +9919,7 @@
       "type": "highball",
       "base": "other",
       "iba": false,
-      "bar": false,
+      "bar": true,
       "tags": [
         "bitter",
         "refreshing",
@@ -9958,7 +9959,7 @@
       "type": "highball",
       "base": "other",
       "iba": false,
-      "bar": false,
+      "bar": true,
       "tags": [
         "bitter",
         "sparkling",
@@ -9998,7 +9999,7 @@
       "type": "sour",
       "base": "vodka",
       "iba": false,
-      "bar": false,
+      "bar": true,
       "tags": [
         "citrusy",
         "strong",

@@ -124,7 +124,8 @@ const STRINGS = {
     custom_add_line: '+ Add ingredient', custom_remove_line: 'Remove ingredient',
     custom_source: 'Source or origin (optional)', custom_source_ph: 'Link or "My own creation"',
     custom_save: 'Save to My drinks', custom_edit: 'Edit', custom_delete: 'Delete',
-    custom_need_line: 'Add at least one ingredient with an amount.', toast_deleted: 'Deleted',
+    custom_need_line: 'Add at least one ingredient with an amount.',
+    custom_limits: 'Fill in a name and a method. At most 25 ingredients, and 200 cl, 2,000 grams or 100 of anything else per line.', toast_deleted: 'Deleted',
     color_clear: 'Clear', color_citrus: 'Citrus yellow', color_red: 'Red', color_green: 'Green', color_amber: 'Amber', color_pink: 'Pink',
     suggest_title: 'Suggest to Sipdeck', suggest_login: 'Suggestions need an account, so you can follow what happens to yours.',
     suggest_login_link: 'Sign in under Settings', suggest_similar: 'Similar to something already here',
@@ -259,7 +260,8 @@ const STRINGS = {
     custom_add_line: '+ Lägg till ingrediens', custom_remove_line: 'Ta bort ingrediens',
     custom_source: 'Källa eller ursprung (valfritt)', custom_source_ph: 'Länk eller "Egen skapelse"',
     custom_save: 'Spara i Mina drinkar', custom_edit: 'Redigera', custom_delete: 'Radera',
-    custom_need_line: 'Lägg till minst en ingrediens med mängd.', toast_deleted: 'Raderad',
+    custom_need_line: 'Lägg till minst en ingrediens med mängd.',
+    custom_limits: 'Fyll i namn och gör så här. Högst 25 ingredienser, och 200 cl, 2 000 gram eller 100 av annat per rad.', toast_deleted: 'Raderad',
     color_clear: 'Klar', color_citrus: 'Citrusgul', color_red: 'Röd', color_green: 'Grön', color_amber: 'Bärnsten', color_pink: 'Rosa',
     suggest_title: 'Föreslå till Sipdeck', suggest_login: 'Förslag kräver ett konto, så att du kan följa vad som händer med ditt.',
     suggest_login_link: 'Logga in under Inställningar', suggest_similar: 'Liknar något som redan finns',
@@ -492,7 +494,8 @@ function searchHaystack(drink, ingredientNames) {
 
 function matchesSearch(haystack, query) {
   const q = (query || '').trim().toLowerCase();
-  return !q || haystack.indexOf(q) !== -1;
+  // "pina colada" finds Piña Colada, but å, ä and ö are letters of their own: "öl" must not find every cola
+  return !q || haystack.includes(q) || fold(haystack).includes(/[åäö]/.test(q) ? q : fold(q));
 }
 
 function missingIngredients(drink, pantry, ings) {
@@ -885,11 +888,12 @@ function glassPlaceholder(glass) {
 function formatAmount(line, servings, unit, lang) {
   if (typeof line.ml === 'number') {
     const rounded = roundForUnit(convert(scaleMl(line.ml, servings), unit), unit);
+    if (!rounded) return `${formatNumber(scaleMl(line.ml, servings), lang)} ml`; // below half a pouring step: the exact ml, never "0 cl"
     const display = unit === 'oz' ? formatOz(rounded, lang) : formatNumber(rounded, lang);
     return `${display} ${unit}`;
   }
   const scaled = line.qty * servings;
-  const rounded = Number.isInteger(scaled) ? scaled : Math.round(scaled * 10) / 10;
+  const rounded = Number.isInteger(scaled) ? scaled : Math.round(scaled * 10) / 10 || scaled;
   return `${formatNumber(rounded, lang)} ${line.unit}`;
 }
 
@@ -982,7 +986,7 @@ function buildCustomDrink(f, ingredients) {
     .forEach(id => [ingredients[id].en, ingredients[id].sv].forEach(n => { if (n) byName[n.toLowerCase()] = id; }));
   const lines = f.lines.filter(l => l.name.trim()).map(l => {
     const name = l.name.trim(), known = byName[name.toLowerCase()], amount = Number(l.amount);
-    const line = { id: known || slugify(name) || 'ingrediens', essential: l.unit !== 'garnish' };
+    const line = { id: known || slugify(name) || 'ingrediens-' + Array.from(name, c => c.codePointAt(0).toString(36)).join('').slice(0, 50), essential: l.unit !== 'garnish' };
     if (ML_PER[l.unit]) line.ml = Math.round(amount * ML_PER[l.unit] * 10) / 10;
     else Object.assign(line, { qty: l.unit === 'top' || !(amount > 0) ? 1 : amount, unit: l.unit });
     if (!known) line.label = name.slice(0, 60);
@@ -1038,6 +1042,13 @@ if (typeof document !== 'undefined') (function () {
   const $ = sel => document.querySelector(sel);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // a browser that blocks site data throws on the first touch: then this visit is kept in memory
+  const localStorage = (() => {
+    try { window.localStorage.getItem(KEY); return window.localStorage; } catch (e) {
+      const kept = new Map();
+      return { getItem: k => kept.has(k) ? kept.get(k) : null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: k => { kept.delete(k); } };
+    }
+  })();
   const lang0 = detectLang(navigator.language);
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
@@ -1051,6 +1062,7 @@ if (typeof document !== 'undefined') (function () {
   let redirectError = ''; // a failed Google redirect reports on the next start, shown until the next account action
   const API = 'https://sipdeck-api.sipdeck.workers.dev';
   const AUTH_KEY = KEY + '-auth';
+  let redirecting = false; // leaving for Google: the mark must still be there on return, or nobody picks the sign-in up
 
   async function ensureFirebase() {
     if (fb) return fb;
@@ -1098,16 +1110,22 @@ if (typeof document !== 'undefined') (function () {
     return fetch(API + path, Object.assign({}, opts, { headers }));
   }
 
+  const still = uid => !!fbUser && fbUser.uid === uid; // an answer that lands after sign-out belongs to nobody here
+  const OWNER_KEY = KEY + '-owner'; // the account whose data this browser's state took in last
   function syncKey(uid) { return KEY + '-sync-' + uid; }
   function rememberSync(base, etag) {
     syncBase = normalizeState(base, lang());
     syncEtag = etag;
+    localStorage.setItem(OWNER_KEY, syncUid);
     localStorage.setItem(syncKey(syncUid), JSON.stringify({ base: syncBase, etag }));
   }
   function restoreSync(uid) {
     syncUid = uid;
     syncBase = null;
     syncEtag = null;
+    // what another account's state lacks is not this one's removals: union instead of a three-way merge
+    const owner = localStorage.getItem(OWNER_KEY);
+    if (owner && owner !== uid) return;
     try {
       const saved = JSON.parse(localStorage.getItem(syncKey(uid)) || 'null');
       if (saved && saved.base && typeof saved.etag === 'string') {
@@ -1115,6 +1133,13 @@ if (typeof document !== 'undefined') (function () {
         syncEtag = saved.etag;
       }
     } catch (e) { /* invalid local sync metadata starts a safe first merge */ }
+  }
+
+  function adoptState(serverState, etag) {
+    state = pulledState(state, serverState, syncBase);
+    syncEtag = etag;
+    localStorage.setItem(OWNER_KEY, syncUid);
+    settle();
   }
 
   async function flushState() {
@@ -1129,14 +1154,13 @@ if (typeof document !== 'undefined') (function () {
           method: 'PUT', body: JSON.stringify({ state: outgoing, etag: syncEtag }),
         });
         const data = await res.json();
+        if (!still(uid)) return;
         if (res.status === 409 && typeof data.etag === 'string') {
-          state = pulledState(state, data.state, syncBase);
-          syncEtag = data.etag;
-          settle();
+          adoptState(data.state, data.etag);
           again = true;
         } else {
           if (!res.ok || typeof data.etag !== 'string') throw new Error(data.error || 'Synkningen misslyckades.');
-          if (fbUser && fbUser.uid === uid) rememberSync(outgoing, data.etag);
+          rememberSync(outgoing, data.etag);
           again = JSON.stringify(outgoing) !== JSON.stringify(state);
         }
       }
@@ -1146,14 +1170,14 @@ if (typeof document !== 'undefined') (function () {
 
   async function pullState() {
     try {
-      restoreSync(fbUser.uid);
+      const uid = fbUser.uid;
+      restoreSync(uid);
       const res = await authedFetch('/state');
       const data = await res.json();
+      if (!still(uid)) return;
       if (!res.ok || typeof data.etag !== 'string') throw new Error(data.error || 'Synkningen misslyckades.');
       const remote = normalizeState(data.state, lang());
-      syncEtag = data.etag;
-      state = pulledState(state, data.state, syncBase);
-      settle();
+      adoptState(data.state, data.etag);
       if (JSON.stringify(state) === JSON.stringify(remote)) rememberSync(remote, data.etag);
       else await flushState();
     } catch (e) { /* offline/blocked: stay on local state */ }
@@ -1183,11 +1207,9 @@ if (typeof document !== 'undefined') (function () {
       }
       else {
         if (localStorage.getItem(AUTH_KEY) === '1') { // own drinks stay on the account, not in a shared browser
-          custom = [];
-          localStorage.removeItem(CUSTOM_KEY);
-          if (db) applyCustom();
+          clearCustom();
         }
-        localStorage.removeItem(AUTH_KEY);
+        if (!redirecting) localStorage.removeItem(AUTH_KEY);
         clearTimeout(pushTimer);
         syncUid = syncBase = syncEtag = null;
         mySuggestions = {};
@@ -1211,10 +1233,24 @@ if (typeof document !== 'undefined') (function () {
   // F2: own drinks live outside the state blob (64 kB cap, three-way merge) as {id, drink, updatedAt}
   // entries, one per drink; drink null is a deletion that must win over a stale device too
   const CUSTOM_KEY = 'sipdeck.custom';
-  let custom = [], mySuggestions = {};
-  try { custom = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '[]'); } catch (e) { /* unreadable = none */ }
-  custom = Array.isArray(custom) ? custom.filter(e => e && typeof e.id === 'string' && Number.isFinite(e.updatedAt) &&
-    (e.drink === null || (e.drink && Array.isArray(e.drink.ingredients)))) : [];
+  // and up: true once the account has the entry
+  function readCustom(key) {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { /* unreadable = none */ }
+    return Array.isArray(list) ? list.filter(e => e && typeof e.id === 'string' && Number.isFinite(e.updatedAt) &&
+      (e.drink === null || (e.drink && Array.isArray(e.drink.ingredients)))) : [];
+  }
+  let custom = readCustom(CUSTOM_KEY), mySuggestions = {};
+  function saveCustom() { localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom)); }
+  // sign-out: what the account never got waits under its uid, out of sight, for its next sign-in here
+  function clearCustom() {
+    const uid = syncUid || localStorage.getItem(OWNER_KEY), key = CUSTOM_KEY + '-' + uid;
+    const left = mergeCustom(readCustom(key), custom.filter(e => !e.up));
+    if (uid && left.length) localStorage.setItem(key, JSON.stringify(left));
+    custom = [];
+    localStorage.removeItem(CUSTOM_KEY);
+    if (db) applyCustom();
+  }
   function customDrinks() { return custom.filter(e => e.drink).map(e => e.drink); }
   function applyCustom() {
     db.drinks = db.catalog.concat(customDrinks());
@@ -1228,29 +1264,41 @@ if (typeof document !== 'undefined') (function () {
     const old = custom.find(e => e.id === id);
     const entry = { id, drink, updatedAt: Math.max(Date.now(), old ? old.updatedAt + 1 : 0) };
     custom = mergeCustom(custom, [entry]);
-    localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
+    saveCustom();
     applyCustom();
     if (fbUser) pushCustom(entry).catch(() => {}); // offline: the next sign-in's pull uploads it
   }
-  function pushCustom(e) {
-    return authedFetch('/drinks/' + e.id + (e.drink ? '' : '?updatedAt=' + e.updatedAt),
+  async function pushCustom(e) {
+    const res = await authedFetch('/drinks/' + e.id + (e.drink ? '' : '?updatedAt=' + e.updatedAt),
       e.drink ? { method: 'PUT', body: JSON.stringify({ drink: e.drink, updatedAt: e.updatedAt }) } : { method: 'DELETE' });
+    if ((res.ok || res.status === 409) && custom.includes(e)) { e.up = true; saveCustom(); }
   }
   async function pullCustom() {
+    const uid = fbUser.uid, left = readCustom(CUSTOM_KEY + '-' + uid);
+    if (left.length) {
+      custom = mergeCustom(custom, left);
+      saveCustom();
+      localStorage.removeItem(CUSTOM_KEY + '-' + uid);
+      if (db) { applyCustom(); render(); }
+    }
     const res = await authedFetch('/drinks');
     if (!res.ok) return; // an API without /drinks keeps own drinks local
     const remote = (await res.json()).drinks;
+    if (!still(uid)) return;
     const newer = custom.filter(e => !remote.some(r => r.id === e.id && r.updatedAt >= e.updatedAt));
     custom = mergeCustom(custom, remote);
-    localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
-    if (db) applyCustom();
+    custom.forEach(e => { if (!newer.includes(e)) e.up = true; });
+    saveCustom();
+    if (db) { applyCustom(); render(); } // the deck on screen is redealt now, not after the uploads
     await Promise.all(newer.map(pushCustom));
   }
   async function loadMine() {
-    const res = await authedFetch('/suggestions/mine');
+    const uid = fbUser.uid, res = await authedFetch('/suggestions/mine');
     if (!res.ok) return;
+    const list = (await res.json()).suggestions;
+    if (!still(uid)) return;
     mySuggestions = {};
-    (await res.json()).suggestions.forEach(s => { mySuggestions[s.custom_id] = s; });
+    list.forEach(s => { mySuggestions[s.custom_id] = s; });
   }
 
   let wheelData = null, wheelFailed = false, wheelPromise = null;
@@ -1294,9 +1342,9 @@ if (typeof document !== 'undefined') (function () {
   }
 
   // ---------- views ----------
+  function waitText() { return t(lang(), drinksFailed ? 'deck_error' : 'deck_loading'); } // while there is no catalog
   function viewDeck() {
-    if (drinksFailed) return `<p class="empty">${esc(t(lang(), 'deck_error'))}</p>`;
-    if (!db) return `<p class="empty">${esc(t(lang(), 'deck_loading'))}</p>`;
+    if (!db) return `<p class="empty">${esc(waitText())}</p>`;
     if (!db.drinks.length) return `<p class="empty">${esc(t(lang(), 'deck_empty'))}</p>`;
     const f = state.settings.filters;
     const baseOptions = [`<option value="">${esc(t(lang(), 'settings_filter_base_none'))}</option>`]
@@ -1331,6 +1379,7 @@ if (typeof document !== 'undefined') (function () {
   let favChecked = new Set(); // mixing progress for the open favorite; resets when it closes
   let favHistoryEntry = false; // true only when this session opened detail from the favorite list
   let makeableOnly = false; // transient deck mode; pantry itself is the persisted source of truth
+  let searchFromApp = false; // opened with the search button, so there is a page to go back to
   let searchQuery = ''; // transient #/sok input; cleared whenever the route leaves search
   let pantryQuery = ''; // transient pantry filter; cleared whenever the route leaves the pantry
   let almostAll = false; // "Nästan klart" expanded; kept while the pantry is open
@@ -1621,6 +1670,7 @@ if (typeof document !== 'undefined') (function () {
       card.dataset.depth = depth;
       card.tabIndex = depth === 0 ? 0 : -1;
       card.inert = depth !== 0;
+      if (depth && card.classList.contains('flipped')) setCardFlipped(card, false); // an undo put a card on top of an open one
     });
     const nextCard = Array.from(deckEl.querySelectorAll('.card'))
       .find(el => el !== leavingCard && el.dataset.depth === '0');
@@ -1640,7 +1690,8 @@ if (typeof document !== 'undefined') (function () {
   }
 
   function attachDrag(card) {
-    if (!card) return;
+    if (!card || card.dataset.drag) return; // back on top after an undo: the handlers are already there
+    card.dataset.drag = 'on';
     const cues = ['.tint-save', '.tint-skip', '.swipe-label-save', '.swipe-label-skip'].map(sel => card.querySelector(sel));
     const showCues = (save, skip) => cues.forEach((el, i) => { el.style.opacity = i % 2 ? skip : save; });
     const threshold = () => card.offsetWidth * 0.35;
@@ -1712,18 +1763,23 @@ if (typeof document !== 'undefined') (function () {
     if (seenTop.includes(id)) seenTop.splice(seenTop.indexOf(id), 1);
     if (seenTop.push(id) > 12) seenTop.shift();
     if (dir > 0) { // save (A3): idempotent, out of this cycle; exhaustion reshuffles the full set
-      if (!state.favorites.includes(id)) state.favorites.push(id);
-      if (navigator.vibrate) navigator.vibrate(12); // progressive: Android only, same call as the wheel landing
+      const had = state.favorites.includes(id);
+      if (!had) state.favorites.push(id);
+      if (navigator.vibrate) navigator.vibrate(12); // progressive: Android only; the wheel landing uses a longer 18 ms
       deckQueue = advanceQueue(deckQueue, true);
       save();
       updateNav();
       showToast(t(lang(), 'toast_saved'), () => {
-        state.favorites = state.favorites.filter(x => x !== id);
+        if (!had) state.favorites = state.favorites.filter(x => x !== id);
         save();
         updateNav();
-        deckQueue = [id].concat(deckQueue.filter(x => x !== id));
+        ensureQueue();
+        if (db.drinks.some(d => d.id === id)) deckQueue = [id].concat(deckQueue.filter(x => x !== id)); // an own drink is gone after a sign-out
         flippedId = null;
+        if (!$('#deck')) return render();
         promoteDeck(null);
+        const back = $('#deck .card[data-depth="0"]');
+        if (back) back.focus({ preventScroll: true }); // the pressed button is hidden, and arrow keys on it do nothing
       });
     } else { // skip (A2): to the back of the deck, nothing is ever dismissed
       deckQueue = advanceQueue(deckQueue, false);
@@ -1789,7 +1845,7 @@ if (typeof document !== 'undefined') (function () {
 
   function viewFavorites() {
     const title = `<h1 class="screen-title">${esc(t(lang(), 'favorites_title'))}</h1>`;
-    if (!db) return `${title}<p class="empty">${esc(t(lang(), 'deck_loading'))}</p>`; // ponytail: shared fetch, same loading copy
+    if (!db) return `${title}<p class="empty">${esc(waitText())}</p>`; // ponytail: shared fetch, same loading copy
     const open = favDrink();
     if (favOpenId && !open) favOpenId = null; // favorite id vanished from db: just close, no crash
     if (open) {
@@ -1816,8 +1872,7 @@ if (typeof document !== 'undefined') (function () {
         : `<button class="fav-remove" data-act="fav" data-id="${esc(open.id)}">${esc(t(lang(), state.favorites.includes(open.id) ? 'fav_unfavorite' : 'fav_add'))}</button>`;
       const suggest = !open.custom ? '' : mySuggestions[open.id] ? suggestStatus(mySuggestions[open.id])
         : `<p><a class="pill-btn suggest-open" href="#/foresla/${esc(open.id)}">${esc(t(lang(), 'suggest_title'))}</a></p>`;
-      return `${title}
-        <div class="fav-toolbar">
+      return `<div class="fav-toolbar">
           <button id="favClose" class="fav-back">${esc(t(lang(), 'fav_back'))}</button>
           ${tools}
         </div>
@@ -1825,7 +1880,7 @@ if (typeof document !== 'undefined') (function () {
           <section class="fav-hero">
             ${variantSeg(open, 'fav-act')}
             <div class="fav-detail-art">${artMarkup(open)}</div>
-            <h2 class="card-name">${esc(open.name)}</h2>
+            <h1 class="card-name">${esc(open.name)}</h1>
             <div class="card-meta">${esc(recipeMeta(open, true))}</div>
             <div class="card-tags">${tags}</div>
           </section>
@@ -1886,7 +1941,7 @@ if (typeof document !== 'undefined') (function () {
   function viewCustomForm() {
     const id = hid(location.hash, '#/egen/'), d = id && db ? db.drinks.find(x => x.id === id && x.custom) : null;
     const title = `<h1 class="screen-title">${esc(t(lang(), d ? 'custom_edit_title' : 'custom_new_title'))}</h1>`;
-    if (!db) return `${title}<p class="empty">${esc(t(lang(), 'deck_loading'))}</p>`;
+    if (!db) return `${title}<p class="empty">${esc(waitText())}</p>`;
     const glass = d ? d.glass : CUSTOM_GLASSES[0], color = d && d.color ? d.color : 'clear';
     return `${title}<form id="customForm" class="account-form custom-form" data-id="${d ? esc(d.id) : ''}">
       <label>${esc(t(lang(), 'custom_name'))} <input name="name" required maxlength="80" value="${d ? esc(d.name) : ''}"></label>
@@ -1910,7 +1965,7 @@ if (typeof document !== 'undefined') (function () {
   function viewSuggest() {
     const id = hid(location.hash, '#/foresla/'), d = id && db ? db.drinks.find(x => x.id === id && x.custom) : null;
     const title = `<h1 class="screen-title">${esc(t(lang(), 'suggest_title'))}</h1>`;
-    if (!d) return `${title}<p class="empty">${esc(t(lang(), db ? 'search_empty' : 'deck_loading'))}</p>`;
+    if (!d) return `${title}<p class="empty">${esc(db ? t(lang(), 'search_empty') : waitText())}</p>`;
     const head = `${title}<div class="fav-toolbar"><a class="fav-back" href="#/favoriter/${esc(d.id)}">${esc(t(lang(), 'fav_back'))}</a></div>
       <p class="suggest-drink">${esc(d.name)}</p>`;
     if (!fbUser) return `${head}<p class="fav-hint">${esc(t(lang(), 'suggest_login'))}</p>
@@ -1986,7 +2041,7 @@ if (typeof document !== 'undefined') (function () {
 
   function viewHome() {
     const h = key => esc(t(lang(), key)), title = `<h1 class="screen-title">${h('pantry_title')}</h1>`;
-    if (!db) return `${title}<p class="empty">${h('deck_loading')}</p>`;
+    if (!db) return `${title}<p class="empty">${esc(waitText())}</p>`;
     return `<div class="section-head home-head">${title}<button class="pill-btn" data-home-add>${h('home_add')}</button></div>
       <p class="pantry-count" id="pantryCount" role="status">${esc(pantryCountText())}</p>
       <div id="homeHave">${homeHaveMarkup()}</div>
@@ -2006,11 +2061,13 @@ if (typeof document !== 'undefined') (function () {
   function patchHome() {
     if (makeableOnly) deckQueue = null;
     if (!$('#homeHave')) return;
+    const refocus = keepFocus();
     $('#pantryCount').textContent = pantryCountText();
     $('#homeHave').innerHTML = homeHaveMarkup();
     $('#pantryAlmost').innerHTML = pantryAlmostMarkup();
     $('#homeFlaskor').innerHTML = flaskorMarkup();
     $('#homeShop').innerHTML = shopMarkup();
+    refocus();
   }
 
   function pantryCountText() {
@@ -2201,7 +2258,7 @@ if (typeof document !== 'undefined') (function () {
   function viewWith() {
     const p = new URLSearchParams(hid(location.hash, '#/med/') || ''), h = key => esc(t(lang(), key)), bottle = p.get('n') || '';
     const title = text => `<h1 class="screen-title">${esc(text)}</h1><div class="fav-toolbar"><a class="fav-back" href="#/hemma">${h('nav_pantry')}</a></div>`;
-    if (!db) return `${title(bottle)}<p class="empty">${h('deck_loading')}</p>`;
+    if (!db) return `${title(bottle)}<p class="empty">${esc(waitText())}</p>`;
     let id = p.get('is'), c = null;
     if (!db.ingredients[id]) {
       c = classify({ id: 0, ref: p.get('ref'), kind: p.get('k') || 'spirit', name: bottle, producer: p.get('p'), category: p.get('c'),
@@ -2439,7 +2496,7 @@ if (typeof document !== 'undefined') (function () {
   // F1: direct hits, then variants (a hit opens that variant), then drinks found only through a tag
   function searchResults() {
     const q = searchQuery.trim().toLowerCase();
-    if (!db) return `<p class="empty">${esc(t(lang(), 'deck_loading'))}</p>`;
+    if (!db) return `<p class="empty">${esc(waitText())}</p>`;
     if (!q) return `<p class="empty">${esc(t(lang(), 'search_intro'))}</p>`;
     const direct = [], variants = [], tagged = [], tags = new Set();
     db.drinks.forEach(d => {
@@ -2740,6 +2797,20 @@ if (typeof document !== 'undefined') (function () {
     $('#wheelEntry').setAttribute('aria-disabled', String(!(db && wheelData)));
   }
 
+  // new markup replaces the focused control: call the returned function afterwards to focus its successor
+  function keepFocus() {
+    const el = document.activeElement, view = $('#view');
+    const attrs = view.contains(el) ? Array.from(el.attributes).filter(a => a.name === 'id' || a.name.startsWith('data-')) : [];
+    const same = el && el.tagName + attrs.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+    const from = el && el.selectionStart, to = el && el.selectionEnd; // the caret, or the next letters land first
+    return () => {
+      const next = view.contains(el) ? el : attrs.length && view.querySelector(same);
+      if (!next || document.activeElement === el) return;
+      next.focus({ preventScroll: true });
+      if (Number.isInteger(from)) next.setSelectionRange(from, to);
+    };
+  }
+
   let lastRouteHash = null, renderedBase = null;
   function render() {
     requestAnimationFrame(() => centerVariant($('#view')));
@@ -2772,18 +2843,16 @@ if (typeof document !== 'undefined') (function () {
       favHistoryEntry = false;
     }
     if (!keepBase) {
-      // a background render (sign-in sync) must not wipe a form being filled in: same form, same fields -> same values
-      const form = $('#view form[data-id]'), kept = form && { id: form.id, key: form.dataset.id,
-        values: Array.from(form.elements, el => /radio|checkbox/.test(el.type) ? el.checked : el.value) };
+      // a background render (sign-in sync, another tab) must not touch a form being filled in: the live one stays
+      const form = $('#view form[data-id]'), refocus = keepFocus();
       $('#view').innerHTML = base();
-      const again = kept && $('#' + kept.id);
-      if (again && again.dataset.id === kept.key && again.elements.length === kept.values.length) {
-        Array.from(again.elements).forEach((el, i) => { if (/radio|checkbox/.test(el.type)) el.checked = kept.values[i]; else if (el.type !== 'submit') el.value = kept.values[i]; });
-      }
+      const again = form && $('#' + form.id);
+      if (again && again.dataset.id === form.dataset.id) again.replaceWith(form);
       if (base === viewDeck && db) mountDeck();
       if (base !== viewDeck) $('#view').querySelectorAll('.cocktail-art').forEach(wireArt);
       if (base === viewSearch && matchMedia('(pointer: fine)').matches) $('#searchInput').focus();
       if ($('#pantrySearch')) filterPantry();
+      if (hash === lastRouteHash) refocus();
       renderedBase = base === viewDeck && !db ? null : base; // a loading deck is redrawn once the data lands
       // page change: only when the route changes, never on a re-render within one. The wheel keeps the
       // deck (keepBase), so opening and closing it never gets here. Search is a fixed overlay inside
@@ -2801,8 +2870,10 @@ if (typeof document !== 'undefined') (function () {
       $('.wrap').getAnimations().forEach(anim => anim.cancel());
     }
     $('#view').inert = $('header.brand').inert = $('#nav').inert = isWheel;
+    const heading = ((isWheel ? layer : $('#view')).querySelector('h1') || {}).textContent || '';
+    document.title = base === viewDeck && !isWheel || !heading ? 'Sipdeck' : heading + ' · Sipdeck';
     if (hash !== lastRouteHash) { // announce the new screen once per route change, never per re-render
-      if (lastRouteHash !== null) $('#routeLive').textContent = ((isWheel ? layer : $('#view')).querySelector('h1') || {}).textContent || '';
+      if (lastRouteHash !== null) $('#routeLive').textContent = heading;
       lastRouteHash = hash;
     }
     document.documentElement.lang = lang();
@@ -2823,10 +2894,11 @@ if (typeof document !== 'undefined') (function () {
   // labels plus the favorites counter (T8); called on every favorites change without a render()
   function updateNav() {
     const navLabels = { '#/': 'nav_deck', '#/favoriter': 'nav_favorites', '#/hemma': 'nav_pantry', '#/installningar': 'nav_settings' };
+    const count = state.favorites.filter(id => !db || db.drinks.some(d => d.id === id)).length; // as the list: a deleted own drink is not there
     document.querySelectorAll('#nav a').forEach(a => {
       a.textContent = t(lang(), navLabels[a.dataset.match]);
-      if (a.dataset.match === '#/favoriter' && state.favorites.length) {
-        a.insertAdjacentHTML('beforeend', ` <span class="nav-count">${state.favorites.length}</span>`);
+      if (a.dataset.match === '#/favoriter' && count) {
+        a.insertAdjacentHTML('beforeend', ` <span class="nav-count">${count}</span>`);
       }
     });
   }
@@ -2867,10 +2939,13 @@ if (typeof document !== 'undefined') (function () {
       try {
         await ensureFirebase();
         if (action === 'google') {
-          localStorage.setItem(AUTH_KEY, '1');
+          localStorage.setItem(AUTH_KEY, 'pending'); // not '1': Firebase first reports "nobody", which must not clear a guest's own drinks
           // T6: a popup from an installed iOS app opens outside it and never comes back, so standalone redirects
           const provider = new fb.GoogleAuthProvider();
-          if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) await fb.signInWithRedirect(fb.auth, provider);
+          if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+            redirecting = true;
+            await fb.signInWithRedirect(fb.auth, provider);
+          }
           else await fb.signInWithPopup(fb.auth, provider);
         }
         else if (action === 'link-google') { await fb.linkWithPopup(fbUser, new fb.GoogleAuthProvider()); render(); }
@@ -2887,10 +2962,14 @@ if (typeof document !== 'undefined') (function () {
           if (state.home.flaskor) await flaskorCall('DELETE', '/api/sipdeck/link').catch(() => {});
           dropFlaskor(false);
           localStorage.removeItem(syncKey(user.uid));
+          localStorage.removeItem(CUSTOM_KEY + '-' + user.uid);
+          custom.forEach(e => { e.up = true; }); // sign-out must not put anything aside for a deleted account
+          localStorage.setItem(OWNER_KEY, '-'); // nobody's, and no trace of the deleted account
           await user.delete();
         }
       } catch (err) {
         showAccountError(err);
+        redirecting = false;
       } finally {
         deletingAccount = false;
       }
@@ -2944,7 +3023,11 @@ if (typeof document !== 'undefined') (function () {
       return;
     }
     if (e.target.closest('#favClose')) { closeFavoriteDetail(); return; }
-    if (e.target.closest('[data-search-act="back"]')) { history.back(); return; }
+    if (e.target.closest('[data-search-act="back"]')) { // opened directly, the step back would leave the app
+      if (searchFromApp) history.back();
+      else location.replace('#/');
+      return;
+    }
     const favAction = e.target.closest('[data-fav-act]');
     if (favAction) {
       const s = state.settings;
@@ -2978,7 +3061,7 @@ if (typeof document !== 'undefined') (function () {
     }
     const favBtn = e.target.closest('[data-act="fav"]');
     if (favBtn) {
-      const id = favBtn.dataset.id;
+      const id = favBtn.dataset.id, favs = () => Array.from($('#view').querySelectorAll('.fav-row [data-act="fav"]')), at = favs().indexOf(favBtn);
       const index = state.favorites.indexOf(id);
       if (index >= 0) {
         state.favorites.splice(index, 1);
@@ -2990,6 +3073,8 @@ if (typeof document !== 'undefined') (function () {
       } else state.favorites.push(id);
       save();
       render();
+      const left = favs();
+      if (at >= 0 && left.length) left[Math.min(at, left.length - 1)].focus({ preventScroll: true }); // the pressed row is gone
       return;
     }
     const row = e.target.closest('.fav-open');
@@ -3035,6 +3120,9 @@ if (typeof document !== 'undefined') (function () {
       const drink = buildCustomDrink({ id, name: f.get('name'), glass: f.get('glass'), color: f.get('color'),
         method: f.get('method'), source: f.get('source'), lines }, db.ingredients);
       if (!drink.ingredients.length || drink.ingredients.some(l => 'ml' in l && !(l.ml > 0))) return fail('custom_need_line');
+      // the Worker's limits (drink-rules.js): past them the drink would never reach the account
+      if (!drink.name || !drink.method.en || drink.ingredients.length > 25 ||
+        drink.ingredients.some(l => (l.ml || l.qty) > ('ml' in l || l.unit === 'gram' ? 2000 : 100))) return fail('custom_limits');
       putCustom(id, drink);
       location.replace('#/favoriter/' + id);
       return;
@@ -3215,8 +3303,25 @@ if (typeof document !== 'undefined') (function () {
     if (e.currentTarget.getAttribute('aria-disabled') === 'true') e.preventDefault();
     else wheelOpenedFromHome = true;
   });
-  if (localStorage.getItem(AUTH_KEY) === '1') ensureFirebase().catch(() => {});
+  if (localStorage.getItem(AUTH_KEY)) ensureFirebase().catch(() => {});
+  $('#searchEntry').addEventListener('click', () => { searchFromApp = true; });
   window.addEventListener('hashchange', renderRoute);
+  // another tab saved: take its version in, or this tab's next save would undo it. Nothing is written here.
+  window.addEventListener('storage', e => {
+    if (e.key === KEY && e.newValue) {
+      const filters = JSON.stringify(state.settings.filters);
+      state = normalizeState(JSON.parse(e.newValue), lang());
+      haveMemo = null;
+      if (JSON.stringify(state.settings.filters) !== filters) deckQueue = flippedId = null;
+    } else if (e.key === CUSTOM_KEY) {
+      custom = readCustom(CUSTOM_KEY);
+      if (db) applyCustom();
+    } else {
+      if (syncUid && e.key === syncKey(syncUid)) restoreSync(syncUid); // or a removal here would be merged against the old base and undone
+      return;
+    }
+    render();
+  });
   window.addEventListener('keydown', e => {
     const dir = swipeDirectionForKey(e.key);
     if (!dir || e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;

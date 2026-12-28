@@ -2,10 +2,51 @@
 schemaVersion: 1
 status: active
 currentGoal: At home and the optional Flaskor link (ADR 0001) are live since 2026-10-06, owner QA remains
-nextAction: Owner QA with a real sign-in, the seven points in ../flaskor/HANDOFF.md under 2026-10-06
+nextAction: Owner yes to merge the PR from slapp/2026-12-28 (kvot5 plus the November tests; merge = live), then deploy the Worker, then owner QA with a real sign-in, the seven points in ../flaskor/HANDOFF.md under 2026-10-06
 blockers: []
-reviewedAt: 2026-11-02
+reviewedAt: 2026-12-28
 ---
+## 2026-12-23, omgång 5: oberoende granskning av dagens ändringar, klar lokalt, **inte live**
+
+Lokal gren `kvot5/2026-12-23`, bygger på `kvot3/2026-12-23` och ersätter den vid merge. Inte pushad: väntar på ägarens ja. Workern är oförändrad. Hela diffen mot `6ae3d26` är läst, och fynden står i BACKLOG §Kvotbatch 2026-12-23, omgång 5.
+
+- **`sipdeck-auth` = `pending`** överlever nu Firebase första "ingen" när en installerad app går till Google (`redirecting` i `app.js`). Markeringen gäller ett försök: är ingen inloggad vid återkomsten tas den bort.
+- **Formulär:** `render()` flyttar tillbaka det levande `form[data-id]` i stället för att kopiera värden. `keepFocus()` återställer även markören.
+- **Verifierat:** `npm test` 18 777 + Worker 48. Playwright 1.64 i Chromium, Firefox, WebKit och två mobilprofiler: 393 av 400 gröna, 3 överhoppade, 4 röda. Tre av de röda är två tester som är röda även på `6ae3d26` med den Playwright-versionen (`custom.spec.js:46` i Firefox, `other.spec.js:13` i WebKit). Det fjärde var intermittent och olika i två körningar: `recipe-controls.spec.js:88` (belastning gav samma symptom på båda versionerna med `ERR_ADDRESS_IN_USE`, alltså slut på lokala portar i datorn) och `robust.spec.js:173` (testet loggade ut före serverns svar, rättat i testet). Riktig Firebase-kod är körd fram till Googles adress, ingen inloggning är gjord. iPhone är inte körd.
+
+## 2026-12-23, omgång 3: felsökning av hela appen, klar lokalt, **inte live**
+
+Lokal gren `kvot3/2026-12-23`, bygger på `kvot/2026-12-23` och ersätter den vid merge. Inte pushad: väntar på ägarens ja. Workern är oförändrad, så ingen Worker-deploy behövs. Fynden och bevisen står i BACKLOG §Kvotbatch 2026-12-23, omgång 3.
+
+- **Nya nycklar i `localStorage`:** `sipdeck-owner` (uid för kontot vars data webbläsaren senast tog in, `-` efter kontoradering) och `sipdeck.custom-<uid>` (egna drinkar som inte hann laddas upp före utloggning, läggs tillbaka vid kontots nästa inloggning). Poster i `sipdeck.custom` får `up: true` när kontot har dem. `sipdeck-auth` kan vara `pending` under ett Google-försök, och bara `1` betyder att någon har varit inloggad. `info.html` version 1.6 beskriver det.
+- **Flikar:** lyssnaren på `storage` tar in vad en annan flik sparat och skriver ingenting själv.
+- **Fokus:** `keepFocus()` hittar samma kontroll igen efter en omritning via `id` och `data-`attribut, så nya knappar i `#view` behöver sådana.
+- **Budget:** taket för `app.js` höjt 190 till 195 kB (agentens val). `app.js?v=1.41`.
+- **Verifierat:** `npm test` 18 776 + Worker 48, e2e 77/77 i installerad Chrome, varav 18 nya i `tests/robust.spec.js`, skärmbilder på 393 och 1 280 px. Firebase och API:t är stubbade i testerna. Riktig inloggning, Firefox, WebKit och iPhone är inte körda.
+- **Fälla:** `python -m http.server` tappar anslutningar även vid tre parallella arbetare (`ERR_CONNECTION_REFUSED`, vyn står kvar på "Delar ut kortleken..."). En `ThreadingHTTPServer` med `request_queue_size = 128` gav inga tapp.
+
+## 2026-12-23: kvotbatch, klar lokalt, **inte live**
+
+Lokal gren `kvot/2026-12-23` (från `6ae3d26`), inte pushad: merge till `main` når riktiga användare och väntar på ägarens ja.
+
+- **Bargranskning:** nio av tio kandidater är nu `bar: true` (46 totalt), Gin Sour inte (äggvita). Skäl per drink i docs/BAR-AUDIT.md. De nio kan därmed komma upp i hjulet. Vodka Martini saknade taggen `strong` och hade annars kunnat komma på nivån "Lite vinglig"; `test.js` kräver nu taggen på alla `spirit-forward` med `bar: true`.
+- **Report-Only-CSP:** `frame-src` pekar på `sipdeck.buildapp.se` och `script-src` tillåter `apis.google.com`. Google-knappen i Chrome med repots `_headers`: tre överträdelser före, noll efter, fram till Googles kontoväljare (ingen inloggning gjord). E-post, synk och en hel Google-inloggning är inte mätta, så **CSP promotion** är fortfarande öppen.
+- **Rubrik på öppnad drink:** en drink från sök, hjul eller delad länk stod under rubriken "Favoriter" även när den inte var sparad, och skärmläsaren annonserade "Favoriter". Nu är drinkens namn sidans `h1`, och `document.title` följer vyn ("Negroni · Sipdeck", kortleken är "Sipdeck"). Fliken Favoriter är fortfarande markerad i menyn. `app.js?v=1.40`.
+- **Verifierat:** `npm test` grönt, e2e 59/59 i installerad Chrome, axe och skärmbilder på 393 och 1 280 px. Firefox och WebKit inte körda, CI gör det på en PR.
+
+**2026-11-04, backlogpunkter utan ägarbeslut, gren `claude/backlog-2026-11-04` (bas `claude/mutation-2026-11-04`), draft-PR #43, inte mergad.** Bara tester och rättningar, inget nytt i appen.
+- **Tester:** hjulet med en utesluten kategori i taget och flexdragningen 0,33 mot 0,34 (`buildSpinLineup`); `classify` med två namngivna ingredienser i båda ordningarna. Båda BACKLOG-punkterna från mutationstestet avbockade.
+- **CSP Report-Only:** `frame-src` pekade på `sipdeck.firebaseapp.com`; nu `https://sipdeck.buildapp.se https://apis.google.com`, och ett test håller den i fas med `authDomain`. Fortfarande bara rapport, skärpningen kräver riktig inloggning på en förhandsvisning.
+- **Worker-testet** läser mottagaren ur `wrangler.toml` och nämner inte längre den privata adressen. `worker.js`, `wrangler.toml` och `firebase.json` är orörda (ägarbeslut).
+- **e2e:** läckkontrollen i `tests/home.spec.js` jämför mot `baseURL`:s ursprung, så appens egna filer räknas inte som läckor på en förhandsvisning (fyndet från 2026-10-11). Kommentaren vid `navigator.vibrate(12)` rättad.
+- **Verifierat:** `npm test` 15 090 + Worker 49, e2e 58/58 i Chromium lokalt (egen server på 4291). Ingen deploy.
+- **Kvar:** P1 ägarens granskning, relationerna i `drinks.json`, Hemma-gruppernas placering, Porn Star Martinis vin i satsen (kräver att någon avgör om vinet är en toppning).
+
+**2026-11-04, mutationstest (audit-kolumnen Mutation), gren `claude/mutation-2026-11-04`, draft-PR #42, inte mergad.** Stryker 9.6 med command runner mot `npm test` (`stryker.config.json`), på `app.js` rad 276 till 1018 och `worker/drink-rules.js`; UI-delen muteras inte. **75,00 % → 92,93 %** (1 910 mutanter, 135 överlevande kvar). Kör: `npm i --no-save @stryker-mutator/core@9 && npx stryker run`, ca 10 min på 4 kärnor, rapport i `reports/mutation/` (ignorerad). Stryker ligger inte i `package.json`. Källtextkontrollerna i `test.js` läser originalet via `SIPDECK_APP_SOURCE` när Stryker kör, annars fäller den instrumenterade filen budgeten och textmatchningarna.
+- **Bugg rättad:** `drinkErrors` kastade TypeError för en `null`-rad i `ingredients` (skyddet `line &&` var verkningslöst), så `PUT /drinks/<id>` gav 500 i stället för 400. **Workern är inte deployad**; ändringen går ut med nästa Worker-deploy.
+- **Tester:** 90 nya kontroller sist i `test.js` ("mutationstest 2026-11-04") och 1 i `worker/worker.test.mjs`. `npm test` 15 083 + Worker 49. Ingen e2e körd (ingen UI-ändring).
+- **Kvar, granskat:** de flesta överlevande är ekvivalenta (`i > 0` mot `i >= 0` i `shuffle`, gränserna i `spinAngle` där kurvan är kontinuerlig, `halves < 2` mot `<= 2`, fallbacklistor som `(drink.tags || [])`, regexvarianter i `slugify` och `authErrorKey`) eller skydd vars fallback ger samma resultat. Resten i `buildSpinLineup` (döda kategorislottar, `wantBottle`) och `classify` (ordningen bland namngivna ingredienser) står i BACKLOG.
+
 **2026-11-02:** kontaktadressen är nu `kontakt@buildapp.se` (förut `kontakt@orgutveckling.se`). Integritetstexten version 1.5.
 
 **Drift:** riktiga användare finns bara på buildapp.se/sipdeck (GitHub Pages från `main`, A-posterna 185.199.108–111.153). sipdeck.pages.dev har aldrig länkats ut; den och grenaliasen `<gren>.sipdeck.pages.dev` är granskningsytor. Merge till `main` är det som går live och det enda som kräver ägarens ja; en deploy till pages.dev behöver inget eget ja (ägaren 2026-09-25).

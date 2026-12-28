@@ -42,6 +42,10 @@ test('google sign-in: a normal tab uses the popup, a closed popup is not an erro
 test('google sign-in: an installed app (display-mode standalone) redirects', async ({ page }) => {
   await stubFirebase(page, { standalone: true });
   expect((await clickGoogle(page)).calls).toEqual(['redirect']);
+  await page.waitForTimeout(200); // Firebase's first "nobody" arrives before the page leaves
+  await page.reload(); // back from Google: without the mark Firebase never loads and the sign-in is lost
+  await expect.poll(() => page.evaluate(() => !!window.__config)).toBe(true);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('sipdeck-auth'))).toBeNull(); // nobody signed in: one try only
 });
 
 test('google sign-in: a failed redirect shows its error on return', async ({ page }) => {

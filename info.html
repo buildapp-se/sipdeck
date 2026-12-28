@@ -38,7 +38,7 @@ p,ul{margin:.4rem 0 1rem}li+li{margin-top:.35rem}.meta{color:var(--muted);font-s
 
   <article id="sv" lang="sv">
     <h1>Integritet, lokal lagring och villkor</h1>
-    <p class="meta">Senast uppdaterad 2 november 2026 · Version 1.5</p>
+    <p class="meta">Senast uppdaterad 23 december 2026 · Version 1.6</p>
     <p class="notice">Sipdeck är ett gratis hobbyprojekt utan annonser, beteendespårning eller försäljning av personuppgifter.</p>
 
     <h2>Vem ansvarar för uppgifterna?</h2>
@@ -81,7 +81,7 @@ p,ul{margin:.4rem 0 1rem}li+li{margin-top:.35rem}.meta{color:var(--muted);font-s
     <h2>Cookies och lagring på din enhet</h2>
     <p>Sipdeck använder inga annonserings- eller analyscookies. Besöksstatistiken från Cloudflare Web Analytics lagrar ingenting på din enhet och använder ingen identifierare som följer dig mellan besök. Appen använder:</p>
     <ul>
-      <li><code>localStorage</code> för appens state, dina egna drinkar (<code>sipdeck.custom</code>), senaste synkbas och för att minnas att du tidigare har valt kontosynk.</li>
+      <li><code>localStorage</code> för appens state, dina egna drinkar (<code>sipdeck.custom</code>, och de som inte hunnit laddas upp när du loggar ut), senaste synkbas och kontots Firebase-UID, och för att minnas att du tidigare har valt kontosynk.</li>
       <li>Firebase-lagring i IndexedDB först när du använder kontofunktionen eller tidigare har valt att vara inloggad.</li>
     </ul>
     <p>Lagringen är nödvändig för de funktioner du begär och aktiveras därför utan samtyckesbanner. Du kan ta bort lokal data genom att rensa
@@ -136,7 +136,7 @@ p,ul{margin:.4rem 0 1rem}li+li{margin-top:.35rem}.meta{color:var(--muted);font-s
 
   <article id="en" lang="en">
     <h1>Privacy, local storage and terms</h1>
-    <p class="meta">Last updated 2 November 2026 · Version 1.5</p>
+    <p class="meta">Last updated 23 December 2026 · Version 1.6</p>
     <p class="notice">Sipdeck is a free hobby project with no advertising, behavioural tracking or sale of personal data.</p>
 
     <h2>Who is responsible for the data?</h2>
@@ -181,7 +181,7 @@ p,ul{margin:.4rem 0 1rem}li+li{margin-top:.35rem}.meta{color:var(--muted);font-s
     <h2>Cookies and storage on your device</h2>
     <p>Sipdeck uses no advertising or analytics cookies. The visit statistics from Cloudflare Web Analytics store nothing on your device and use no identifier that follows you between visits. The app uses:</p>
     <ul>
-      <li><code>localStorage</code> for app state, your own drinks (<code>sipdeck.custom</code>), the latest sync base and to remember that you previously chose account sync.</li>
+      <li><code>localStorage</code> for app state, your own drinks (<code>sipdeck.custom</code>, and those not yet uploaded when you sign out), the latest sync base and the account's Firebase UID, and to remember that you previously chose account sync.</li>
       <li>Firebase storage in IndexedDB only after you use the account feature or have previously chosen to stay signed in.</li>
     </ul>
     <p>This storage is necessary for features you request and is therefore activated without a consent banner. You can remove local data by clearing

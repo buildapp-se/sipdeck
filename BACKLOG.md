@@ -283,7 +283,7 @@ counts.
 - [ ] Shake-to-shuffle (progressive enhancement only). Haptics on save built 2026-10-06 (`navigator.vibrate(12)` in `flyOff`, Android only; unverified on a real phone). Shake is left: iOS needs a motion-permission prompt, which is a UI decision, and it cannot be verified without a device.
 - [x] (built 2026-11-01) More recipes for well-known drinks.
 - [ ] Homemade syrups as a guide (grenadine, orgeat, demerara): many new recipes use them, Anders Erickson has the recipes (videos CvEDhkR6K14, vGBMrJgjZB4).
-- [ ] Candidates for `bar: true`, each needs a BAR-AUDIT decision: Gin Sour, Screwdriver, Godmother, Negroni Sbagliato, Vodka Martini, Jack & Coke, Vodka Cranberry, Campari Soda, Campari Tonic, Kamikaze.
+- [x] (decided 2026-12-23 on branch `kvot/2026-12-23`, not live until merged: nine set to true, Gin Sour stays false for its egg white, reasons in docs/BAR-AUDIT.md; `node test.js` green) Candidates for `bar: true`, each needs a BAR-AUDIT decision: Gin Sour, Screwdriver, Godmother, Negroni Sbagliato, Vodka Martini, Jack & Coke, Vodka Cranberry, Campari Soda, Campari Tonic, Kamikaze.
 - [x] (shipped 2026-09-25 as F1: `families` in `drinks.json`, `groupFamilies`/`deckCards`, the variant control on the card back) **Variations on a card**: when several drinks are very close to each other, fold them
   into one card as playful variations rather than near-duplicate entries.
 - [x] (built 2026-10-06: from two glasses, the recipe on the card back and in the detail view shows "Sats: 48 cl totalt, 24 cl per glas", in litres from 1 l, with "före toppning" when the recipe has a top-up line; `batchText` in `app.js`) **Batch volumes**: total liquid across X drinks and how much goes in each glass, so a
@@ -334,14 +334,59 @@ Kodgranskning av `5df59d8` (origin/main plus Playwright-uppdateringen) med Gemin
 - [x] `[P2]` (b rättad 2026-10-21 av Argon, granskad och korrigerad av Claude: `pulledState()` slår ihop även mot `state: null`, behåller webbläsarens inställningar men aldrig förra användarens Flaskor-länk och val; deployad 2026-10-21; (a) rättad 2026-10-22 av Argon, granskad av Claude: utloggning rensar egna drinkar ur webbläsaren, en gäst behåller sina enligt ägarens beslut) **Low, A01:** Delad webbläsare. (a) Utloggning rensar inte `sipdeck.custom` (`app.js`, `onAuthStateChanged`), och nästa konto som loggar in laddar upp de egna drinkarna som sina via `pullCustom()`. (b) När servern svarar `state: null` (nytt konto) hoppar `pullState()` över `mergeState()`, och `flushState()` skriver förra kontots `home.flaskor` och `home.picks` till det nya, trots att `mergeState` säger att de hör till kontot. Rättning: kör `mergeState(state, remote)` även när `data.state` är null; rensa egna drinkar och `home.flaskor`/`picks` vid utloggning (beslut: ska utloggade lokala ändringar följa med? Se Known accepted limitations).
 - [x] `[P2]` (rättat 2026-10-21 av Argon, granskat av Claude: `DELETE /account` svarar 401 `requires-recent-login` före all dataändring när `auth_time` är äldre än 300 s, klienten anropar Workern före Flaskor-avlänkningen och visar "Logga ut och logga in igen innan du raderar kontot."; deployat 2026-10-21 (Worker `aa3b3e00`, appen via #32)) **Low, A07:** Kontoraderingen (`app.js`, `delete-confirm`) tömmer D1 före `user.delete()` (medvetet sedan `a66c15d`). Är inloggningen äldre än fem minuter kastar Firebase `requires-recent-login`, som visas som `auth_generic`; Firebase-kontot lever kvar, och när gravstenen städats efter två timmar skapas raden igen och lokal data laddas upp. Rättning: kräv färsk `auth_time` i `DELETE /account` och be om ny inloggning (`requires-recent-login` i `AUTH_ERRORS`).
 - [x] `[P3]` (rättat i koden 2026-10-21: `PUT /state` sparar bara `v, favorites, pantry, settings, home`, samma nycklar som klientens `normalizeState`; egna drinkar sparas med `custom: true`, `bar: false` och utan `art`; deployat 2026-10-21 (Worker `aa3b3e00`, appen via #32)) **Low, A08:** `PUT /state` sparar bloben ordagrant, så `deletedAt` i den låser och raderar det egna kontot; `PUT /drinks/:id` tar emot `custom: false`, `bar: true` och `art`. Bara självskada i egen klient. Rättning: spara bara kända nycklar; tvinga `custom: true`, `bar: false` och ta bort `art` på egna drinkar.
-- [ ] `[P3]` **Low, A05:** Report-Only-CSP:ns `frame-src` pekar på `sipdeck.firebaseapp.com`, men `authDomain` är `sipdeck.buildapp.se` sedan bytet, och `https://apis.google.com` saknas. Hör till punkten **CSP promotion** ovan.
+- [x] `[P3]` (rättat 2026-12-23 på grenen `kvot/2026-12-23`, inte live före merge: Google-knappen i Chrome gav tre överträdelser före och noll efter, fram till Googles kontoväljare; `test.js` låser `frame-src` till `authDomain`; den skarpa CSP-raden orörd) **Low, A05:** Report-Only-CSP:ns `frame-src` pekar på `sipdeck.firebaseapp.com`, men `authDomain` är `sipdeck.buildapp.se` sedan bytet, och `https://apis.google.com` saknas. Hör till punkten **CSP promotion** ovan.
 
 Sunt enligt granskningen och stickprov: alla D1-frågor parametriserade och avgränsade av `claims.sub`; JWT med fast RS256 och `aud`/`iss`/`exp`/`iat`/`auth_time`; admin-token jämförs som SHA-256; `esc()` på allt i `innerHTML`; CORS `*` utan cookies; storleksgränser på alla PUT/POST; ingen SSRF.
+
+## Kvotbatch 2026-12-23
+
+- [x] `[P2]` (rättat 2026-12-23 på grenen `kvot/2026-12-23`, inte live före merge; test i `tests/other.spec.js`, rött utan ändringen) En öppnad drink visade och annonserade rubriken "Favoriter" även när den inte var sparad, och alla vyer hade sidtiteln "Sipdeck".
+- [ ] `[P1]` **Ägaren:** ja eller nej till merge av `kvot5/2026-12-23`, som innehåller `kvot3/2026-12-23` och `kvot/2026-12-23`.
+
+## Kvotbatch 2026-12-23, omgång 3
+
+På `kvot3/2026-12-23`, inte live. Varje fynd föll i ett test före rättningen (`tests/robust.spec.js`, belopp och namn i `test.js`).
+
+- [x] **Gästens egna drinkar försvann vid Google-inloggning.** `sipdeck-auth` sattes till `1` före popupen, och Firebase första besked "ingen" tömde då `sipdeck.custom`.
+- [x] **Två konton i samma webbläsare raderade varandras favoriter.** A in och ut, B in, tar bort en favorit, ut, A in: favoriten togs bort även på A:s konto, eftersom A:s gamla synkbas jämfördes med B:s state. Nu blir det en union när ägaren bytts.
+- [x] **Sena svar efter utloggning** lade tillbaka kontots drinkar och favoriter i webbläsaren, och nästa konto laddade upp drinkarna.
+- [x] **Kortleken slutade svara under en långsam inloggning** tills allt synkat klart (`deckQueue` var `null`).
+- [x] **Egna drinkar som inte hann laddas upp raderades vid utloggning.** De väntar nu på samma konto. Raderas kontot läggs inget undan.
+- [x] **Formuläret för egna drinkar tog emot vad Workern avvisar** (bara blanksteg som namn, över 200 cl, över 100 stycken, över 25 rader), så drinken synkades aldrig och ingen fick veta det.
+- [x] **Två flikar skrev över varandras favoriter och egna drinkar.**
+- [x] **Ångra på kortleken:** tog bort en favorit som redan var sparad, gjorde att kortet under inte gick att öppna (dubbla lyssnare), lämnade ett öppet kort under och uppdaterade inte Favoriter.
+- [x] **Räknaren i menyn** räknade raderade egna drinkar.
+- [x] **Tangentbordsfokus försvann** efter filterchip, basspritsval och spara eller ta bort favorit.
+- [x] **"0 cl" och "0 st" i recept:** 11 rader i sju recept, till exempel salt i Virgin Mary och frukt i Sangria för ett glas. För små mängder visas i ml.
+- [x] **Misslyckad laddning av katalogen** visade "Delar ut kortleken..." för alltid på alla sidor utom kortleken.
+- [x] **Blockerad webbplatslagring** gav en tom sida. Nu fungerar besöket ur minnet.
+- [x] **Sök:** "pina colada" hittade inte Piña Colada. Tillbaka på en direktöppnad söksida lämnade appen.
+- [x] **Egna ingredienser utan latinska bokstäver** fick alla samma id och därmed samma namn.
+- [ ] **Obekräftat:** en `PUT /drinks/:id` som pågår medan kontot raderas kan lämna en rad i `user_drinks`. Läst i koden, inte reproducerat.
+- [ ] **Känd gräns:** över 100 egna drinkar avvisar Workern resten. De finns kvar i webbläsaren, men appen säger inget om det.
+
+## Kvotbatch 2026-12-23, omgång 5
+
+Granskning av dagens ändringar, på `kvot5/2026-12-23`, inte live. Varje rättning har ett test som är rött utan den.
+
+- [x] **Google-inloggning i installerad app gick förlorad vid första försöket.** `sipdeck-auth` togs bort innan sidan lämnades, så Firebase laddades aldrig vid återkomsten. Mätt med riktiga Firebase-biblioteket, felet finns även live (`6ae3d26`).
+- [x] **Sök på "öl" gav 113 drinkar i stället för 8** (fel från omgång 3, å, ä och ö vek sig till a och o). "pina colada" hittar fortfarande Piña Colada.
+- [x] **Tillbaka från sök gick till kortleken** när sökningen öppnades från en drink (fel från omgång 3).
+- [x] **Text kastades om eller försvann när synken landade medan man skrev:** "negroni" blev "ronineg", och ett eget drinkformulär tappade fokus. Fanns före i dag, men omgång 3 ritar om oftare.
+- [x] **Ångra på kortleken:** piltangenter direkt efter kunde ignoreras (intermittent), och ångra av en egen drink efter utloggning kraschade leken.
 
 ## Git history 2026-10-21
 
 Unika tillagda rader i alla 160 commits (utan låsfiler, bilder och katalog) granskade av Gemini 4 Argon (`tools/history-lane.mjs` i aifabriken, 591 s, 433 000 tokens), kontrollerade av Claude med `git log -S` och `git grep`. Repot är publikt. Inga lösenord, nycklar, telefonnummer eller adresser.
 
 - [x] `[P2]` (borttaget 2026-10-22: historiken omskriven med `git-filter-repo` och force-pushad efter ägarens ja; namnet stod också i nuvarande HANDOFF. Nås fortfarande via GitHubs PR-referenser tills GitHub Support rensar dem) ett familjemedlems förnamn står i `HANDOFF.md` i `e35fa3a` och `539318c` ("…dev-server"), borta ur nuvarande version. Att ta bort det kräver omskriven historik (`git-filter-repo`, force-push av ett publikt repo), eller att det accepteras.
-- [ ] `[P3]` (HANDOFF rensad 2026-10-22; ägaren valde `kontakt@buildapp.se`, väntar på att adressen verifieras i Email Routing. `firebase.json` kräver Google-konto eller Google-grupp) den privata Gmail-adressen finns i `firebase.json` (`supportEmail`, visas för användare i Googles inloggningsruta), `worker/worker.js`, `worker/wrangler.toml`, `worker/worker.test.mjs` och fyra gånger i `HANDOFF.md`. Mottagaren i `send_email` måste vara en verifierad Email Routing-adress, så byte till `kontakt@buildapp.se` är ett ägarbeslut. Testet och HANDOFF kan använda en platshållare oberoende av det.
+- [ ] `[P3]` (HANDOFF rensad 2026-10-22; `worker.test.mjs` läser mottagaren ur `wrangler.toml` sedan 2026-11-04 och nämner inte adressen; ägaren valde `kontakt@buildapp.se`, väntar på att adressen verifieras i Email Routing. `firebase.json` kräver Google-konto eller Google-grupp) den privata Gmail-adressen finns i `firebase.json` (`supportEmail`, visas för användare i Googles inloggningsruta), `worker/worker.js`, `worker/wrangler.toml`, `worker/worker.test.mjs` och fyra gånger i `HANDOFF.md`. Mottagaren i `send_email` måste vara en verifierad Email Routing-adress, så byte till `kontakt@buildapp.se` är ett ägarbeslut. Testet och HANDOFF kan använda en platshållare oberoende av det.
 - Accepterat: namn och ort som personuppgiftsansvarig i `info.html` (lagkrav), `kontakt@buildapp.se`, GitHub-namnet, Firebase webbnyckel och D1-id (publika identifierare), förnamnet som testdata och den lokala användarmappen i en gammal HANDOFF.
+
+## Mutationstest 2026-11-04
+
+Stryker på de rena funktionerna (`stryker.config.json`), 75,00 % → 92,93 %. Poängen står under `## Audits` i CONTEXT.md.
+
+- [x] `[P2]` (rättat 2026-11-04 på `claude/mutation-2026-11-04`, Worker inte deployad) `drinkErrors` kastade TypeError för en `null`-rad i `ingredients`, så `PUT /drinks/<id>` och `POST /suggestions` svarade 500 och loggade ett serverfel i stället för 400.
+- [x] `[P3]` (test 2026-11-04 på `claude/backlog-2026-11-04`: fresh med öl, vin eller bara `beer` utesluten, och första dragningen 0,33 mot 0,34; mutanterna på tröskeln och på `+ deadCategorySlots` dör. Kvar: filtret `slot !== 'cocktail'` är ekvivalent, en räknad cocktailslot ger bara ett oanvänt extra urval) Överlevande mutanter i `buildSpinLineup`: räkningen av döda kategorislottar och `wantBottle` (`fresh`, under en tredjedel) prövas bara genom att hela hjulet blir 12 sektorer. Ett test med en enda utesluten kategori i taget skulle döda dem.
+- [x] `[P3]` (test 2026-11-04 på `claude/backlog-2026-11-04`: "Extra Torr Vermouth" mot torr och extra torr vermouth i båda ordningarna; utan sorteringen faller testet) Överlevande i `classify`: sorteringen när flera namngivna ingredienser passar samma flaska (längsta svenska namnet vinner) har inget test med två träffar.
