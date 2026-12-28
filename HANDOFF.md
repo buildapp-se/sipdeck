@@ -2,11 +2,11 @@
 schemaVersion: 1
 status: active
 currentGoal: At home and the optional Flaskor link (ADR 0001) are live since 2026-10-06, owner QA remains
-nextAction: Owner yes to merge the PR from slapp/2026-12-28 (kvot5 plus the November tests; merge = live), then deploy the Worker, then owner QA with a real sign-in, the seven points in ../flaskor/HANDOFF.md under 2026-10-06
+nextAction: Nothing is waiting. PR #46 is live since 2026-12-28 (Worker 890b74fe, previous c3af46b3); the four new features in PR #41 need an owner decision
 blockers: []
 reviewedAt: 2026-12-28
 ---
-## 2026-12-23, omgång 5: oberoende granskning av dagens ändringar, klar lokalt, **inte live**
+## 2026-12-23, omgång 5: oberoende granskning av dagens ändringar, live sedan 2026-12-28 (#46)
 
 Lokal gren `kvot5/2026-12-23`, bygger på `kvot3/2026-12-23` och ersätter den vid merge. Inte pushad: väntar på ägarens ja. Workern är oförändrad. Hela diffen mot `6ae3d26` är läst, och fynden står i BACKLOG §Kvotbatch 2026-12-23, omgång 5.
 
@@ -14,7 +14,7 @@ Lokal gren `kvot5/2026-12-23`, bygger på `kvot3/2026-12-23` och ersätter den v
 - **Formulär:** `render()` flyttar tillbaka det levande `form[data-id]` i stället för att kopiera värden. `keepFocus()` återställer även markören.
 - **Verifierat:** `npm test` 18 777 + Worker 48. Playwright 1.64 i Chromium, Firefox, WebKit och två mobilprofiler: 393 av 400 gröna, 3 överhoppade, 4 röda. Tre av de röda är två tester som är röda även på `6ae3d26` med den Playwright-versionen (`custom.spec.js:46` i Firefox, `other.spec.js:13` i WebKit). Det fjärde var intermittent och olika i två körningar: `recipe-controls.spec.js:88` (belastning gav samma symptom på båda versionerna med `ERR_ADDRESS_IN_USE`, alltså slut på lokala portar i datorn) och `robust.spec.js:173` (testet loggade ut före serverns svar, rättat i testet). Riktig Firebase-kod är körd fram till Googles adress, ingen inloggning är gjord. iPhone är inte körd.
 
-## 2026-12-23, omgång 3: felsökning av hela appen, klar lokalt, **inte live**
+## 2026-12-23, omgång 3: felsökning av hela appen, live sedan 2026-12-28 (#46)
 
 Lokal gren `kvot3/2026-12-23`, bygger på `kvot/2026-12-23` och ersätter den vid merge. Inte pushad: väntar på ägarens ja. Workern är oförändrad, så ingen Worker-deploy behövs. Fynden och bevisen står i BACKLOG §Kvotbatch 2026-12-23, omgång 3.
 
@@ -25,7 +25,7 @@ Lokal gren `kvot3/2026-12-23`, bygger på `kvot/2026-12-23` och ersätter den vi
 - **Verifierat:** `npm test` 18 776 + Worker 48, e2e 77/77 i installerad Chrome, varav 18 nya i `tests/robust.spec.js`, skärmbilder på 393 och 1 280 px. Firebase och API:t är stubbade i testerna. Riktig inloggning, Firefox, WebKit och iPhone är inte körda.
 - **Fälla:** `python -m http.server` tappar anslutningar även vid tre parallella arbetare (`ERR_CONNECTION_REFUSED`, vyn står kvar på "Delar ut kortleken..."). En `ThreadingHTTPServer` med `request_queue_size = 128` gav inga tapp.
 
-## 2026-12-23: kvotbatch, klar lokalt, **inte live**
+## 2026-12-23: kvotbatch, live sedan 2026-12-28 (#46)
 
 Lokal gren `kvot/2026-12-23` (från `6ae3d26`), inte pushad: merge till `main` når riktiga användare och väntar på ägarens ja.
 
