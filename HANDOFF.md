@@ -2,11 +2,21 @@
 schemaVersion: 1
 status: active
 currentGoal: At home and the optional Flaskor link (ADR 0001) are live since 2026-10-06, owner QA remains
-nextAction: Owner says yes or no to merging the local branch forska2-prov/2026-12-29 (quick start in At home plus the review fixes, contains forska2/2026-12-29, not live); the four new features in PR #41 also need an owner decision. PR #46 is live since 2026-12-28 (Worker 890b74fe, previous c3af46b3)
+nextAction: Merge slapp/2026-12-29 (quick start in At home, owner yes 2026-12-29) through a PR with green CI unless it is already on main, then verify live as described below. The four new features in PR #41 need an owner decision
 blockers: []
 reviewedAt: 2026-12-29
 ---
-## 2026-12-29: granskning av snabbstarten i Hemma, INTE live
+## 2026-12-29: släppgren `slapp/2026-12-29`, live när den ligger på `main`
+
+Ägaren sa ja till snabbstarten i Hemma 2026-12-29. Grenen är `forska2-prov/2026-12-29` (som innehåller `forska2/2026-12-29`) plus Architecture-avsnittet i CONTEXT.md, kompletterat mot koden. Bara den statiska sajten ändras: Workern, D1, `drinks.json`, `_headers`, CI och formatet på sparade data är orörda.
+
+- **Så släpps den:** `main` är skyddad och kräver en PR med grön check `tests`. Squash-merge publicerar direkt via GitHub Pages, utan att vänta på CI-körningen på `main`.
+- **Kontroll live:** vänta tills `index.html` på buildapp.se/sipdeck visar `app.js?v=1.42` innan den adressen hämtas, annars kan Cloudflare spara den gamla filen under det nya namnet i fyra timmar.
+- **Tillbaka:** återställ mergen i en ny PR och höj samtidigt till `app.js?v=1.43`, av samma skäl.
+- **Verifierat:** `npm test` 18 884 + Worker 49. Playwright 1.61.1 (CI:s version) i fem projekt: 425 gröna, 3 överhoppade, 2 röda: `other.spec.js:13` i WebKit och mobile-safari på Windows, röda även på `origin/main` här men gröna i CI på Linux. Genomgång på 393 och 1 280 px i ljust och mörkt: ny gäst, omladdning, gammalt `pantry` och nio ingredienser hemma, utan konsolfel och utan externa anrop.
+- **Inte kört:** riktig telefon och riktig inloggning.
+
+## 2026-12-29: granskning av snabbstarten i Hemma
 
 Lokal gren `forska2-prov/2026-12-29`, från `forska2/2026-12-29` (`1edafd5`), som den ersätter vid merge. Inte pushad, ingen deploy. Hela diffen mot `e262688` är läst: inget nytt beroende, inget externt anrop, ingen ändring av CSP, inloggning eller CI. Det som är live är samma `app.js` som `origin/main`.
 
@@ -17,7 +27,7 @@ Lokal gren `forska2-prov/2026-12-29`, från `forska2/2026-12-29` (`1edafd5`), so
 - **Fynd, inte åtgärdat (finns live):** en drink som öppnas från en nedrullad lista visas nedrullad, se BACKLOG.
 - **Inte kört:** riktig telefon och riktig inloggning.
 
-## 2026-12-29: snabbstart i Hemma, INTE live
+## 2026-12-29: snabbstart i Hemma
 
 Lokal gren `forska2/2026-12-29` i `C:/dev/_wt/sipdeck-1229e`, från `origin/main` (`e262688`). Inte pushad, ingen PR, ingen deploy: merge till `main` når riktiga användare och väntar på ägarens ja. Workern, D1 och formatet på sparade data är oförändrade.
 

@@ -340,14 +340,14 @@ Sunt enligt granskningen och stickprov: alla D1-frågor parametriserade och avgr
 
 ## Snabbstart i Hemma 2026-12-29
 
-På den lokala grenen `forska2-prov/2026-12-29` (innehåller `forska2/2026-12-29`), inte live. Bevis och val står i HANDOFF.
+På grenen `slapp/2026-12-29`, live när den ligger på `main`. Bevis och val står i HANDOFF.
 
 - [x] (byggt 2026-12-29, `tests/home.spec.js` och `test.js` gröna) **Snabbstart:** en ny gäst trycker på Gin och Tonic water i Hemma och ser Gin and Tonic med bild, utan att skriva eller logga in.
 - [x] (byggt 2026-12-26 i `e78109c`, med på grenen) **Bästa nästa flaska** räknad på hela katalogen.
 - [x] (rättat 2026-12-29, test i `test.js` rött utan ändringen) **Bästa nästa flaska lovade drinkar som inte gav något nytt kort**, till exempel Alkoholfri gin till den som har gin.
 - [x] (rättat 2026-12-29, test i `tests/home.spec.js` rött utan ändringen) **Snabbstarten försvann** när man öppnade en drink och gick tillbaka efter åtta tryck.
 - [ ] `[P2]` **En drink som öppnas från en nedrullad lista visas nedrullad.** Mätt 2026-12-29 i WebKit på 393 × 700 px, lika på `origin/main`: från Favoriter och från Nästan klart hamnar Tillbaka 553 px ovanför skärmen. Rättning: börja överst när en drink öppnas och återställ listans läge vid Tillbaka (`render()` i `app.js`).
-- [ ] `[P1]` **Ägaren:** ja eller nej till merge av `forska2-prov/2026-12-29`. Den tar också med vart tredje kort efter smak.
+- [x] (ja 2026-12-29) **Ägaren:** släpp snabbstarten. Grenen tar också med vart tredje kort efter smak.
 - [ ] `[P3]` **Ägaren, smak:** är de 20 flaskorna rätt för en svensk hemmabar, och är det bra att snabbstarten ligger före innehavet för den som har färre än 8 ingredienser?
 
 Bortvalt i samma jämförelse med andra drinkappar:
