@@ -43,6 +43,7 @@ const STRINGS = {
     pantry_count_one: 'You can mix 1 drink', pantry_count_many: 'You can mix {n} drinks',
     home_add: '+ Add', home_add_title: 'Add', home_all: 'Browse all ingredients', home_bar: 'Bar cabinet', home_other: 'Other ingredients',
     home_empty: 'Nothing here yet. Search below and add what you have at home.',
+    home_start: 'What do you have at home?', home_start_lead: 'Tap what you have to see what you can mix.', home_can: 'You can mix these',
     home_gives: 'Also covers: ', home_from: 'From Flaskor: ', home_more: 'and {n} more', home_own: 'Also added by you', home_remove: 'Remove',
     swap_with: 'swap: {name}', swap_note: 'Swap: {by} instead of {name}.', via: 'via {name}',
     flaskor_lead: 'Optional: keep your bottles in Flaskor and they count as ingredients here. It needs an account in both apps, and nothing is linked by email address.',
@@ -59,6 +60,7 @@ const STRINGS = {
     shop_title: 'Shopping help', shop_lead: 'What your favorites are missing. Whatever opens the most drinks comes first.',
     shop_opens: 'Opens {names}', shop_needs_one: 'One of several missing for 1 favorite', shop_needs: 'One of several missing for {n} favorites',
     shop_country: 'Where you shop', shop_none: 'Not set', shop_se: 'Sweden', shop_pick: 'Choose product',
+    shop_best: 'Best next bottle', shop_best_many: 'Opens {n} drinks, such as {names}',
     with_title: 'Drinks with {name}', with_choose: 'Sipdeck cannot tell which ingredient this bottle is. Choose one:',
     with_unknown: 'Sipdeck does not know which ingredient this bottle is.', with_none: 'No drink uses that ingredient.', with_can: 'You have the ingredients',
     settings_sync: 'Sync between devices',
@@ -179,6 +181,7 @@ const STRINGS = {
     pantry_count_one: 'Du kan blanda 1 drink', pantry_count_many: 'Du kan blanda {n} drinkar',
     home_add: '+ Lägg till', home_add_title: 'Lägg till', home_all: 'Bläddra bland alla ingredienser', home_bar: 'Barskåp', home_other: 'Övriga ingredienser',
     home_empty: 'Inget här än. Sök nedan och lägg till det du har hemma.',
+    home_start: 'Vad har du hemma?', home_start_lead: 'Tryck på det du har, så ser du vad du kan blanda.', home_can: 'Det här kan du blanda',
     home_gives: 'Räcker även till: ', home_from: 'Från Flaskor: ', home_more: 'och {n} till', home_own: 'Även tillagd av dig', home_remove: 'Ta bort',
     swap_with: 'ersätt: {name}', swap_note: 'Ersättning: {by} i stället för {name}.', via: 'via {name}',
     flaskor_lead: 'Valfritt: håll reda på flaskorna i Flaskor, så räknas de som ingredienser här. Det kräver konto i båda apparna, och inget kopplas via e-postadress.',
@@ -195,6 +198,7 @@ const STRINGS = {
     shop_title: 'Inköpshjälp', shop_lead: 'Det dina favoriter saknar. Det som öppnar flest drinkar står först.',
     shop_opens: 'Öppnar {names}', shop_needs_one: 'En av flera som saknas för 1 favorit', shop_needs: 'En av flera som saknas för {n} favoriter',
     shop_country: 'Inköpsland', shop_none: 'Inte valt', shop_se: 'Sverige', shop_pick: 'Välj produkt',
+    shop_best: 'Bästa nästa flaska', shop_best_many: 'Öppnar {n} drinkar, bland annat {names}',
     with_title: 'Drinkar med {name}', with_choose: 'Sipdeck kan inte avgöra vilken ingrediens flaskan är. Välj en:',
     with_unknown: 'Sipdeck vet inte vilken ingrediens den här flaskan är.', with_none: 'Ingen drink använder den ingrediensen.', with_can: 'Du har ingredienserna',
     settings_sync: 'Synka mellan enheter',
@@ -407,6 +411,19 @@ function freshFirst(ids, recent) {
   return out;
 }
 
+// the three tags most common among the saved drinks: what this person tends to like
+function likedTags(drinks, favorites) {
+  const counts = {};
+  drinks.filter(d => favorites.includes(d.id)).forEach(d => (d.tags || []).forEach(tag => { counts[tag] = (counts[tag] || 0) + 1; }));
+  return Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 3);
+}
+// every third card is the next one the person probably likes, the rest keep their shuffled order
+function tasteThird(ids, likes) {
+  const rest = ids.slice(), out = [];
+  while (rest.length) out.push(rest.splice(out.length % 3 === 2 ? Math.max(rest.findIndex(likes), 0) : 0, 1)[0]);
+  return out;
+}
+
 function advanceQueue(queue, saved) {
   const next = Array.isArray(queue) ? queue.slice() : [];
   if (!next.length) return next;
@@ -568,6 +585,20 @@ function homeGives(ings) {
     .forEach(by => (out[by] = out[by] || []).push(id)));
   return out;
 }
+// the bar cabinet purchase that adds the most cards, one per family as everywhere else, or null. A family that
+// can be mixed already adds nothing: a variant of it is no reason to buy a bottle. Alcohol-free variants are not
+// pushed on anyone (owner 2026-11-01), so a bottle that only gives those comes last.
+function findNextBottle(drinks, families, pantry, favorites, ings) {
+  const have = asSet(pantry), now = new Set(filterDrinks(drinks, {}, have, ings).map(familyKey));
+  const rest = drinks.filter(d => !now.has(familyKey(d))), byId = new Map(rest.map(d => [d.id, d]));
+  const strong = x => x.opens.filter(id => !(byId.get(id).family && matchesFilters(byId.get(id), { alcoholFree: true }))).length;
+  return shopping(rest, have, ings).filter(x => x.opens.length && onShelf(ings[x.id]))
+    .map(x => ({ id: x.id, opens: deckCards(rest, families, {}, new Set(have).add(x.id), favorites, ings) }))
+    .sort((a, b) => strong(b) - strong(a) || b.opens.length - a.opens.length)[0] || null;
+}
+// the quick start At home: common bottles and mixers to tap, in the order they are shown
+const QUICK_START = ['vodka', 'gin', 'white-rum', 'tequila-blanco', 'bourbon', 'cognac', 'triple-sec', 'campari', 'sweet-vermouth', 'dry-vermouth',
+  'amaretto', 'coffee-liqueur', 'lemon', 'lime', 'mint', 'white-sugar', 'soda-water', 'tonic-water', 'cola', 'prosecco'];
 const buyId = (ings, id) => (ings[id] && ings[id].form) || id;
 
 // Shopping help: per thing to buy, the drinks it completes on its own (opens) and the ones it is one of
@@ -1024,9 +1055,9 @@ if (typeof module !== 'undefined') module.exports = {
   STRINGS, t, UNITS, detectLang, defaultState, normalizeState, favoriteIdFromHash, drinkIdFromHash,
   scaleMl, convert, roundForUnit, formatNumber, formatOz, formatAmount,
   formatLineAmount, drinkAsText, batchText, citrusText,
-  shuffle, freshFirst, advanceQueue, swipeDirectionForKey, BASE_FILTERS, matchesFilters, canMake, filterDrinks,
+  shuffle, freshFirst, likedTags, tasteThird, advanceQueue, swipeDirectionForKey, BASE_FILTERS, matchesFilters, canMake, filterDrinks,
   groupFamilies, deckCards, variantDiff,
-  normalizeHome, coverage, swapFor, bridgeHome, classify, bottleKey, homeSources, homeGives, shopping, fold, onShelf,
+  normalizeHome, coverage, swapFor, bridgeHome, classify, bottleKey, homeSources, homeGives, QUICK_START, shopping, findNextBottle, fold, onShelf,
   missingIngredients, mergeState, searchHaystack, matchesSearch, ingredientCounts, authErrorKey, AUTH_ERRORS,
   normalizeServingCount, MAX_SERVINGS,
   reconcileState, pulledState,
@@ -1383,6 +1414,8 @@ if (typeof document !== 'undefined') (function () {
   let searchQuery = ''; // transient #/sok input; cleared whenever the route leaves search
   let pantryQuery = ''; // transient pantry filter; cleared whenever the route leaves the pantry
   let almostAll = false; // "Nästan klart" expanded; kept while the pantry is open
+  let canAll = false; // the same for the drinks that can be mixed now
+  let homeStart = null; // whether At home shows the quick start: decided on entry, kept until the person leaves
   let servingDrinkId = null, recipeServings = 1;
 
   function servingsFor(id) {
@@ -1403,7 +1436,10 @@ if (typeof document !== 'undefined') (function () {
   }
 
   function ensureQueue() {
-    if (!deckQueue || !deckQueue.length) deckQueue = freshFirst(shuffle(deckIds()), seenTop);
+    if (deckQueue && deckQueue.length) return;
+    const tags = likedTags(db.drinks, state.favorites);
+    const liked = new Set(db.drinks.filter(d => !state.favorites.includes(d.id) && (d.tags || []).some(tag => tags.includes(tag))).map(d => d.id));
+    deckQueue = tasteThird(freshFirst(shuffle(deckIds()), seenTop), id => liked.has(id));
   }
 
   // F1: the family around a drink; familyPrimary is null for the primary itself and for standalone drinks
@@ -2015,6 +2051,7 @@ if (typeof document !== 'undefined') (function () {
       const list = rows.filter(([id]) => onShelf(db.ingredients[id]) === bar);
       return `<h2 class="pantry-almost-title home-shelf">${esc(t(lang(), key))} · ${list.length}</h2>${list.map(([id, src]) => homeRow(id, src, gives)).join('')}`;
     };
+    if (!rows.length && homeStart) return ''; // the quick start already says what to do
     return rows.length ? shelf(true, 'home_bar') + shelf(false, 'home_other') : `<p class="empty home-empty">${esc(t(lang(), 'home_empty'))}</p>`;
   }
 
@@ -2039,13 +2076,42 @@ if (typeof document !== 'undefined') (function () {
     }).join('');
   }
 
+  // one card per family, as in the deck, but never narrowed by the deck's filters
+  function homeCards() {
+    return deckCards(db.drinks, db.families, {}, have(), state.favorites, db.ingredients);
+  }
+  // owner 2026-09-25: the count says there are more; "show all" wraps the same cards downwards on request
+  function rowHead(title, n, all, attr) {
+    return `<div class="section-head almost-head"><h2 class="pantry-almost-title">${esc(t(lang(), title))} · ${n}</h2>${n > 2
+      ? `<button class="pill-btn" ${attr} aria-expanded="${all}">${esc(t(lang(), all ? 'pantry_almost_fewer' : 'pantry_almost_all'))}</button>` : ''}</div>`;
+  }
+  function homeCanMarkup() {
+    const ids = homeCards(), all = canAll && ids.length > 2;
+    return ids.length ? `${rowHead('home_can', ids.length, all, 'data-can-all')}
+      <div class="pantry-almost-list${all ? ' all' : ''}">${ids.map(id => db.drinks.find(d => d.id === id)).map(d => `
+        <a class="list-card pantry-almost-row home-can-row" data-can="${esc(d.id)}" href="#/drink/${esc(d.id)}">
+          <span class="fav-thumb">${artMarkup(d)}</span><span class="name">${esc(d.name)}</span>
+        </a>`).join('')}</div>` : '';
+  }
+  function homeStartMarkup() {
+    return `<section id="homeStart" aria-labelledby="homeStartTitle"><h2 class="pantry-almost-title" id="homeStartTitle">${esc(t(lang(), 'home_start'))}</h2>
+      <p class="home-start-lead">${esc(t(lang(), 'home_start_lead'))}</p>
+      <div class="home-chips">${QUICK_START.map(id => `<button class="home-chip" data-home-chip="${id}" aria-pressed="${state.home.have.includes(id)}"><span aria-hidden="true"></span>${esc(ingName(id))}</button>`).join('')}</div></section>`;
+  }
+
+  // Holdings come first (ADR 0001). With little at home the quick start is the holdings, as pressed chips,
+  // with what they give right below.
   function viewHome() {
     const h = key => esc(t(lang(), key)), title = `<h1 class="screen-title">${h('pantry_title')}</h1>`;
     if (!db) return `${title}<p class="empty">${esc(waitText())}</p>`;
+    if (homeStart === null) homeStart = have().size < 8 && !flaskorLinked();
+    const can = `<div id="homeCan">${homeCanMarkup()}</div>`;
     return `<div class="section-head home-head">${title}<button class="pill-btn" data-home-add>${h('home_add')}</button></div>
       <p class="pantry-count" id="pantryCount" role="status">${esc(pantryCountText())}</p>
+      ${homeStart ? `${homeStartMarkup()}${can}<div id="homeNext">${bestMarkup()}</div>` : ''}
       <div id="homeHave">${homeHaveMarkup()}</div>
       <div id="pantryAlmost">${pantryAlmostMarkup()}</div>
+      ${homeStart ? '' : can}
       <div id="homeFlaskor">${flaskorMarkup()}</div>
       <h2 class="pantry-almost-title home-shelf">${h('home_add_title')}</h2>
       <input type="search" id="pantrySearch" class="search-input" value="${esc(pantryQuery)}"
@@ -2056,13 +2122,34 @@ if (typeof document !== 'undefined') (function () {
       <div id="homeShop">${shopMarkup()}</div>`;
   }
 
-  // a change At home patches the parts that depend on it; the checklist and the search field are never
-  // re-rendered, so focus stays where the person is working
+  // the person's own mark, from a chip, a checkbox or a remove cross: every control follows
+  function markHome(id, on) {
+    state.home.have = state.home.have.filter(item => item !== id).concat(on ? id : []);
+    const box = $(`#view [data-pantry="${CSS.escape(id)}"]`);
+    if (box) box.checked = on;
+    save();
+    patchHome();
+  }
+
+  function patchCan() {
+    const shown = new Map(Array.from($('#homeCan').querySelectorAll('[data-can]'), card => [card.dataset.can, card]));
+    $('#homeCan').innerHTML = homeCanMarkup();
+    $('#homeCan').querySelectorAll('[data-can]').forEach(card => { // a card that stays keeps its loaded picture
+      if (shown.has(card.dataset.can)) card.replaceWith(shown.get(card.dataset.can));
+      else wireArt(card.querySelector('.cocktail-art'));
+    });
+  }
+
+  // a change At home patches the parts that depend on it; the chips, the checklist and the search field are
+  // never re-rendered, so focus stays where the person is working
   function patchHome() {
     if (makeableOnly) deckQueue = null;
     if (!$('#homeHave')) return;
     const refocus = keepFocus();
     $('#pantryCount').textContent = pantryCountText();
+    $('#view').querySelectorAll('[data-home-chip]').forEach(chip => chip.setAttribute('aria-pressed', state.home.have.includes(chip.dataset.homeChip)));
+    patchCan();
+    if ($('#homeNext')) $('#homeNext').innerHTML = bestMarkup();
     $('#homeHave').innerHTML = homeHaveMarkup();
     $('#pantryAlmost').innerHTML = pantryAlmostMarkup();
     $('#homeFlaskor').innerHTML = flaskorMarkup();
@@ -2071,8 +2158,22 @@ if (typeof document !== 'undefined') (function () {
   }
 
   function pantryCountText() {
-    const h = have(), n = db.drinks.filter(drink => canMake(drink, h, db.ingredients)).length;
+    const n = homeCards().length; // the cards shown below and the deck's own count, so variants of one drink are one
     return t(lang(), n === 1 ? 'pantry_count_one' : 'pantry_count_many').replace('{n}', n);
+  }
+
+  function shopRow(x, why) {
+    const ing = db.ingredients[x.id] || {};
+    return `<div class="list-card fav-row home-row"><span class="fav-info"><span class="name">${esc(ingName(x.id))}</span><span class="meta">${esc(why)}</span></span>
+        ${state.home.country === 'SE' && onShelf(ing) ? `<a class="fav-remove" href="${FLASKOR_APP}#/lagg-till?q=${encodeURIComponent(ing.buy || ing.sv)}" target="_blank" rel="noopener">${esc(t(lang(), 'shop_pick'))}</a>` : ''}</div>`;
+  }
+  const drinkName = id => (db.drinks.find(d => d.id === id) || {}).name;
+
+  // over every drink, own ones too, as the count above; an empty home is "not using it", as for the drinks almost there
+  function bestMarkup() {
+    const h = have(), best = h.size ? findNextBottle(db.drinks, db.families, h, state.favorites, db.ingredients) : null;
+    return best ? `<div id="homeBest"><h3 class="home-sub">${esc(t(lang(), 'shop_best'))}</h3>${shopRow(best, t(lang(), best.opens.length > 3 ? 'shop_best_many' : 'shop_opens')
+      .replace('{n}', best.opens.length).replace('{names}', best.opens.slice(0, 3).map(drinkName).join(', ')))}</div>` : '';
   }
 
   // Shopping help: what the favorites are missing, the purchase that opens most of them first. The country
@@ -2080,19 +2181,13 @@ if (typeof document !== 'undefined') (function () {
   // where a product is chosen before anything lands on the wishlist).
   function shopMarkup() {
     const h = have(), favs = state.favorites.map(id => db.drinks.find(d => d.id === id)).filter(Boolean);
-    const list = shopping(favs, h, db.ingredients).slice(0, 6), se = state.home.country === 'SE';
-    if (!list.length) return '';
-    const name = id => (db.drinks.find(d => d.id === id) || {}).name;
-    const rows = list.map(x => {
-      const ing = db.ingredients[x.id] || {};
-      const why = x.opens.length ? t(lang(), 'shop_opens').replace('{names}', x.opens.map(name).join(', '))
-        : t(lang(), x.needs.length === 1 ? 'shop_needs_one' : 'shop_needs').replace('{n}', x.needs.length);
-      return `<div class="list-card fav-row home-row"><span class="fav-info"><span class="name">${esc(ingName(x.id))}</span><span class="meta">${esc(why)}</span></span>
-        ${se && onShelf(ing) ? `<a class="fav-remove" href="${FLASKOR_APP}#/lagg-till?q=${encodeURIComponent(ing.buy || ing.sv)}" target="_blank" rel="noopener">${esc(t(lang(), 'shop_pick'))}</a>` : ''}</div>`;
-    }).join('');
+    const list = shopping(favs, h, db.ingredients).slice(0, 6), best = bestMarkup();
+    if (!list.length && !best) return '';
+    const rows = list.map(x => shopRow(x, x.opens.length ? t(lang(), 'shop_opens').replace('{names}', x.opens.map(drinkName).join(', '))
+      : t(lang(), x.needs.length === 1 ? 'shop_needs_one' : 'shop_needs').replace('{n}', x.needs.length))).join('');
     const country = (code, key) => `<button data-country="${code}" aria-pressed="${state.home.country === code}"${state.home.country === code ? ' class="active"' : ''}>${esc(t(lang(), key))}</button>`;
     return `<h2 class="pantry-almost-title home-shelf">${esc(t(lang(), 'shop_title'))}</h2>
-      <p class="pantry-intro">${esc(t(lang(), 'shop_lead'))}</p>${rows}
+      ${rows && `<p class="pantry-intro">${esc(t(lang(), 'shop_lead'))}</p>${rows}`}${homeStart ? '' : best}
       <div class="home-country"><span>${esc(t(lang(), 'shop_country'))}</span><div class="lang-toggle" role="group" aria-label="${esc(t(lang(), 'shop_country'))}">${country('', 'shop_none')}${country('SE', 'shop_se')}</div></div>`;
   }
 
@@ -2102,11 +2197,9 @@ if (typeof document !== 'undefined') (function () {
     const h = have(), almost = h.size ? db.drinks
       .map(drink => ({ drink, missing: missingIngredients(drink, h, db.ingredients) }))
       .filter(x => x.missing.length === 1) : [];
-    // owner 2026-09-25: the count says there are more; "show all" wraps the same cards downwards on request
-    const all = almostAll && almost.length > 2, more = almost.length > 2
-      ? `<button class="pill-btn" data-almost-all aria-expanded="${all}">${esc(t(lang(), all ? 'pantry_almost_fewer' : 'pantry_almost_all'))}</button>` : '';
+    const all = almostAll && almost.length > 2;
     return almost.length ? `
-      <div class="section-head almost-head"><h2 class="pantry-almost-title">${esc(t(lang(), 'pantry_almost_title'))} · ${almost.length}</h2>${more}</div>
+      ${rowHead('pantry_almost_title', almost.length, all, 'data-almost-all')}
       <div class="pantry-almost-list${all ? ' all' : ''}">${almost.map(({ drink, missing }) => `
         <a class="list-card pantry-almost-row" href="#/drink/${esc(drink.id)}">
           <span class="name">${esc(drink.name)}</span>
@@ -2141,8 +2234,11 @@ if (typeof document !== 'undefined') (function () {
   try { flaskor = JSON.parse(localStorage.getItem(FLASKOR_KEY) || 'null'); } catch (e) { /* unreadable = none */ }
   if (!(flaskor && typeof flaskor.uid === 'string' && Array.isArray(flaskor.bottles))) flaskor = null;
   // until Firebase has answered (it may be unreachable) the snapshot of the account that was signed in is trusted
+  function flaskorLinked() { // also before the bottles have been fetched
+    return state.home.flaskor && (!!fbUser || !authKnown && localStorage.getItem(AUTH_KEY) === '1');
+  }
   function flaskorOn() {
-    return !!flaskor && state.home.flaskor && (fbUser ? fbUser.uid === flaskor.uid : !authKnown && localStorage.getItem(AUTH_KEY) === '1');
+    return !!flaskor && flaskorLinked() && (!fbUser || fbUser.uid === flaskor.uid);
   }
   function setFlaskor(snapshot) {
     flaskor = snapshot;
@@ -2833,6 +2929,7 @@ if (typeof document !== 'undefined') (function () {
     if (route.view !== viewSearch && detailId === null) searchQuery = ''; // survives fav detail peek
     if (route.view !== viewHome) { pantryQuery = ''; almostAll = false; flaskorNote = ''; }
     else if (hash !== lastRouteHash) refreshFlaskor(); // opening At home fetches the bottles, within the cache window
+    if (route.view !== viewHome && detailId === null) { canAll = false; homeStart = null; } // survives fav detail peek
     if (route.view === viewFavorites) {
       if (detailId !== favOpenId) favChecked = new Set();
       favOpenId = detailId;
@@ -3193,21 +3290,17 @@ if (typeof document !== 'undefined') (function () {
   $('#view').addEventListener('change', e => {
     const control = e.target.closest('[data-pantry]');
     if (!control) return;
-    const id = control.dataset.pantry;
     // only the person's own mark changes; what a Flaskor bottle gives is not theirs to tick off here
-    state.home.have = state.home.have.filter(item => item !== id).concat(control.checked ? id : []);
-    save();
-    patchHome();
+    markHome(control.dataset.pantry, control.checked);
   });
 
   $('#view').addEventListener('click', e => {
-    const remove = e.target.closest('[data-home-remove]'), country = e.target.closest('[data-country]'), act = e.target.closest('[data-flaskor]');
-    if (remove) {
-      const id = remove.dataset.homeRemove, box = $(`#view [data-pantry="${CSS.escape(id)}"]`);
-      state.home.have = state.home.have.filter(item => item !== id);
-      if (box) box.checked = false;
-      save();
-      patchHome();
+    const chip = e.target.closest('[data-home-chip]'), remove = e.target.closest('[data-home-remove]'), country = e.target.closest('[data-country]'), act = e.target.closest('[data-flaskor]');
+    // the drink's own Back button returns here, as from every other list; a click that opens a new tab stays put
+    if (e.target.closest('.pantry-almost-row') && !e.ctrlKey && !e.metaKey && !e.shiftKey) favHistoryEntry = true;
+    else if (chip) markHome(chip.dataset.homeChip, !state.home.have.includes(chip.dataset.homeChip));
+    else if (remove) {
+      markHome(remove.dataset.homeRemove, false);
       ($('#homeHave .fav-remove') || $('[data-home-add]')).focus(); // the pressed button is gone
     } else if (e.target.closest('[data-home-add]')) {
       $('#pantrySearch').scrollIntoView({ block: 'center' });
@@ -3216,6 +3309,7 @@ if (typeof document !== 'undefined') (function () {
       state.home.country = country.dataset.country;
       save();
       $('#homeShop').innerHTML = shopMarkup();
+      if ($('#homeNext')) $('#homeNext').innerHTML = bestMarkup();
       $(`#homeShop [data-country="${state.home.country}"]`).focus();
     } else if (act) {
       const what = act.dataset.flaskor;
@@ -3240,6 +3334,11 @@ if (typeof document !== 'undefined') (function () {
   });
 
   $('#view').addEventListener('click', e => {
+    if (e.target.closest('[data-can-all]')) {
+      canAll = !canAll;
+      patchCan();
+      $('#homeCan [data-can-all]').focus();
+    }
     if (!e.target.closest('[data-almost-all]')) return;
     almostAll = !almostAll;
     $('#pantryAlmost').innerHTML = pantryAlmostMarkup();

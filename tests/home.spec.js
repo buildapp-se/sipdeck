@@ -135,7 +135,9 @@ for (const [lang, width, title, bar, other] of [['sv', 390, 'Hemma', 'Barskåp �
     page.on('request', r => { if (new URL(r.url()).origin !== own) requests.push(r.url()); });
     await page.goto('/#/hemma');
     await expect(page.locator('h1')).toHaveText(title);
-    await expect(page.locator('#homeHave .home-empty')).toBeVisible();
+    await expect(page.locator('#homeStart')).toBeVisible(); // a new guest gets the quick start, not the empty text as well
+    await expect(page.locator('#homeStart h2')).toHaveText(lang === 'sv' ? 'Vad har du hemma?' : 'What do you have at home?');
+    await expect(page.locator('.home-empty')).toHaveCount(0);
     await expect(page.locator('#homeAll')).not.toHaveAttribute('open', '');
 
     await page.locator('[data-home-add]').click();
@@ -348,15 +350,146 @@ test('context link from Flaskor, and shopping help with its own country setting'
   // shopping help: what opens a favorite comes first; the product route exists only once Sweden is chosen
   await page.goto('/#/hemma');
   const shop = page.locator('#homeShop');
-  await expect(shop.locator('.home-row .name')).toHaveText(['Cointreau', 'Mint', 'Triple sec']);
-  await expect(shop.locator('.home-row', { hasText: 'Mint' })).toContainText('Opens Mojito');
-  await expect(shop.locator('a')).toHaveCount(0); // English says nothing about where you shop
+  await expect(shop.locator('> .home-row .name')).toHaveText(['Cointreau', 'Mint', 'Triple sec']);
+  await expect(page.locator('#homeBest .home-row')).toContainText(/Opens /);
+  await expect(shop.locator('> .home-row', { hasText: 'Mint' })).toContainText('Opens Mojito');
+  await expect(page.locator('#homeShop a, #homeBest a')).toHaveCount(0); // English says nothing about where you shop
   await shop.locator('[data-country="SE"]').click();
   await expect(shop.locator('[data-country="SE"]')).toBeFocused();
-  const pick = shop.locator('.home-row', { hasText: 'Cointreau' }).locator('a');
+  await expect(page.locator('#homeBest a')).toHaveCount(1); // the best next bottle follows the setting where it stands
+  const pick = shop.locator('> .home-row', { hasText: 'Cointreau' }).locator('a');
   await expect(pick).toHaveText('Choose product');
   expect(await pick.getAttribute('href')).toBe('https://buildapp.se/flaskor/#/lagg-till?q=Cointreau'); // a search to choose from, never a set product
-  await expect(shop.locator('.home-row', { hasText: 'Mint' }).locator('a')).toHaveCount(0); // not sold at Systembolaget
+  await expect(shop.locator('> .home-row', { hasText: 'Mint' }).locator('a')).toHaveCount(0); // not sold at Systembolaget
   expect((await stored(page)).home.country).toBe('SE');
   expect((await stored(page)).settings.lang).toBe('en');
+});
+
+test('best next bottle is there without any favorites, and never without something at home', async ({ page }) => {
+  await seed(page, { favorites: [], settings: { lang: 'sv' }, home: { have: ['gin', 'lime', 'sugar-syrup'], seen: [] } });
+  await page.goto('/#/hemma');
+  await expect(page.locator('#homeBest .meta')).toContainText(/^Öppnar (\d+ drinkar, bland annat )?[A-Z]/);
+  await expect(page.locator('#homeShop .pantry-intro')).toHaveCount(0); // the text about favorites has nothing to be about
+  for (const id of ['gin', 'lime', 'sugar-syrup']) await page.locator(`[data-home-remove="${id}"]`).click();
+  await expect(page.locator('#homeShop')).toBeEmpty();
+});
+
+// the quick start: a new guest taps common bottles and sees the drinks
+const chip = (page, id) => page.locator(`[data-home-chip="${id}"]`);
+const can = (page, id) => page.locator(`#homeCan [data-can="${id}"]`);
+const EIGHT = ['gin', 'tonic-water', 'campari', 'sweet-vermouth', 'white-rum', 'lime', 'white-sugar', 'triple-sec'];
+
+for (const width of [320, 393]) {
+  test(`quick start at ${width} px: gin and tonic water give a picture of the drink, and the way back keeps the marks`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.setViewportSize({ width, height: 852 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seed(page, {});
+    await page.goto('/#/hemma');
+    await expect(page.locator('.home-chip')).toHaveCount(20);
+    await expect(page.locator('#homeCan')).toBeEmpty();
+    for (const box of await page.locator('.home-chip').evaluateAll(all => all.map(c => c.offsetHeight))) expect(box).toBeGreaterThanOrEqual(44);
+    const before = await chip(page, 'prosecco').boundingBox();
+
+    await chip(page, 'gin').click();
+    await expect(chip(page, 'gin')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#homeBest')).toHaveCount(1); // gin alone mixes nothing: advice instead
+    await expect(page.locator('.pantry-almost-row', { hasText: 'Gin and Tonic' })).toContainText('Saknar: Tonic water');
+    await chip(page, 'tonic-water').press('Space'); // from the keyboard: Safari never focuses a clicked button
+    await expect(chip(page, 'tonic-water')).toBeFocused();
+    await expect(page.locator('#pantryCount')).toHaveText('Du kan blanda 1 drink');
+    await expect(can(page, 'gin-and-tonic').locator('img.loaded')).toHaveCount(1);
+    expect(await can(page, 'gin-and-tonic').locator('img').evaluate(img => img.naturalWidth)).toBe(640);
+    const scrolled = await page.evaluate(() => scrollY), after = await chip(page, 'prosecco').boundingBox();
+    expect([after.x, after.y + scrolled]).toEqual([before.x, before.y]); // no chip moved
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    await can(page, 'gin-and-tonic').click();
+    await expect(page.locator('.fav-detail .card-name')).toHaveText('Gin and Tonic');
+    await page.locator('#favClose').click(); // the drink's own Back leads here, not to the deck
+    await expect(page.locator('h1')).toHaveText('Hemma');
+    await expect(chip(page, 'gin')).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await expect(can(page, 'gin-and-tonic')).toBeVisible();
+    await expect(page.locator('.home-chip[aria-pressed="true"]')).toHaveCount(2);
+
+    await chip(page, 'gin').click(); // a second tap takes the mark and the drink away
+    await expect(chip(page, 'gin')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#homeCan')).toBeEmpty();
+    await chip(page, 'tonic-water').click(); // nothing left: still the quick start, no empty text on top of it
+    await expect(page.locator('#homeStart')).toBeVisible();
+    await expect(page.locator('.home-empty, #homeBest')).toHaveCount(0);
+    expect((await stored(page)).home.have).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('quick start: chip, checkbox and remove cross stay in step', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, {});
+  await page.goto('/#/hemma');
+  await page.locator('#homeAll summary').click();
+  const box = page.locator('[data-pantry="gin"]'), cross = page.locator('[data-home-remove="gin"]');
+  await chip(page, 'gin').click();
+  await expect(box).toBeChecked();
+  await expect(cross).toHaveCount(1);
+  await cross.click();
+  await expect(chip(page, 'gin')).toHaveAttribute('aria-pressed', 'false');
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await expect(chip(page, 'gin')).toHaveAttribute('aria-pressed', 'true');
+  await chip(page, 'gin').click();
+  await expect(box).not.toBeChecked();
+  await expect(cross).toHaveCount(0);
+});
+
+test('quick start stays past eight taps and a background change, and is gone on the next visit', async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // a deck filter that hides every one of these drinks does not narrow At home
+  await seed(page, { settings: { lang: 'sv', filters: { alcoholFree: true } } });
+  await page.goto('/#/hemma');
+  for (const id of EIGHT) await chip(page, id).click();
+  await expect(page.locator('#homeStart')).toBeVisible();
+  const shown = await page.locator('#homeCan .home-can-row').count();
+  await expect(page.locator('#homeCan h2')).toHaveText('Det här kan du blanda · ' + shown); // the two counts agree
+  await expect(page.locator('#pantryCount')).toHaveText(`Du kan blanda ${shown} drinkar`);
+  await page.locator('[data-can-all]').click();
+  await expect(page.locator('[data-can-all]')).toBeFocused();
+  await expect(page.locator('#homeCan .pantry-almost-list')).toHaveClass(/ all/);
+
+  await context.newPage().then(async other => { // another tab saves: this one redraws, the quick start stays
+    await other.goto('/#/hemma');
+    await other.locator('#pantrySearch').fill('vodka');
+    await other.locator('[data-pantry="vodka"]').check();
+    await other.close();
+  });
+  await expect(chip(page, 'vodka')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#homeStart')).toBeVisible();
+
+  await page.locator('#homeCan .home-can-row').first().click(); // a look at a drink is not leaving: same view on the way back
+  await page.locator('#favClose').click();
+  await expect(page.locator('#homeStart')).toBeVisible();
+  await expect(page.locator('#homeCan .pantry-almost-list')).toHaveClass(/ all/);
+
+  await page.locator('#nav a[href="#/"]').click();
+  await page.locator('#nav a[href="#/hemma"]').click();
+  await expect(page.locator('#homeHave .home-row')).toHaveCount(9);
+  await expect(page.locator('#homeStart')).toHaveCount(0);
+  await expect(page.locator('#homeCan .home-can-row').first()).toBeVisible();
+  await expect(page.locator('#homeBest')).toHaveCount(1);
+  expect((await page.locator('#homeHave').boundingBox()).y).toBeLessThan((await page.locator('#homeCan').boundingBox()).y); // holdings first
+});
+
+test('quick start is not there with Flaskor linked, but the drinks are, own ones included', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const mine = await seed(page, { home: { have: ['tonic-water', 'lime'], seen: [], flaskor: true } });
+  await page.addInitScript(() => localStorage.setItem('sipdeck.custom', JSON.stringify([{ id: 'egen-x', updatedAt: 1, drink: { id: 'egen-x', name: 'Min egen',
+    glass: 'rocks', color: 'amber', method: { en: 'x', sv: 'x' }, ingredients: [{ id: 'gin', ml: 40, essential: true }], custom: true } }])));
+  const flaskor = { calls: [], reply: snapshot(BOTTLES) };
+  await signIn(page, flaskor, mine);
+  await page.goto('/#/hemma');
+  await expect(can(page, 'gin-and-tonic')).toBeVisible(); // the gin comes from Flaskor
+  await expect(can(page, 'egen-x')).toContainText('Min egen');
+  await expect(page.locator('#homeStart')).toHaveCount(0);
 });

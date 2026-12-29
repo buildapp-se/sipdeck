@@ -243,6 +243,8 @@ header.brand .wordmark{color:var(--sd-ink);width:84px;height:auto;display:block}
 .toast{position:fixed;left:50%;bottom:calc(4.5rem + env(safe-area-inset-bottom));z-index:20;transform:translateX(-50%);
   display:flex;align-items:center;gap:.4rem;padding:.2rem .3rem .2rem 1rem;border-radius:999px;background:#211B12;color:#FBF7EF;
   box-shadow:var(--sd-shadow);font:500 .85rem/1 var(--sd-font-ui);white-space:nowrap}
+.toast:has(button[hidden]){width:min(26rem,calc(100% - 2rem));padding:.8rem 1rem;border-radius:16px;line-height:1.4;white-space:normal}
+.toast button[hidden],.toast:has(button[hidden]) span::after{display:none}
 .toast[hidden]{display:none}
 .toast span::after{content:" ·"}
 .toast button{min-height:44px;padding:0 .8rem;color:#FBF7EF;font-weight:600;text-decoration:underline;text-underline-offset:3px}
@@ -407,6 +409,17 @@ details.account[open] .account-chevron{transform:rotate(90deg)}
 .home-row .fav-info:focus-visible{outline:3px solid var(--sd-accent);outline-offset:2px}
 .home-row .fav-remove{min-width:44px;min-height:44px;flex-shrink:0;text-decoration:none;display:grid;place-items:center}
 .home-empty{padding:1.5rem 1rem}
+.home-start-lead{color:var(--sd-ink-2);font-size:.88rem;margin:-.2rem 0 .7rem}
+.home-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.3rem}
+.home-chip{display:flex;align-items:center;gap:.3rem;min-height:44px;padding:0 .75rem 0 .55rem;border:1px solid rgba(33,27,18,.16);border-radius:999px;
+  background:#FBF7EF;color:#211B12;font:500 .84rem/1 var(--sd-font-ui)}
+.home-chip span{width:1em;text-align:center} /* the mark has its own width, so no chip moves when one is pressed */
+.home-chip span::before{content:"+"}
+.home-chip[aria-pressed="true"]{background:var(--sd-paper-accent);border-color:var(--sd-paper-accent);color:#FBF7EF}
+.home-chip[aria-pressed="true"] span::before{content:"\2713"}
+.home-chip:focus-visible{outline:3px solid var(--sd-accent);outline-offset:2px}
+.home-can-row{flex-direction:row;align-items:center;gap:.7rem;margin-bottom:0;padding:.5rem .8rem .5rem .5rem}
+#homeNext .home-sub{margin-top:0}
 #homeHave+#pantryAlmost:not(:empty){margin-top:1.6rem}
 .home-can{color:#2F6B3F}
 .home-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin:0 0 .8rem}
@@ -571,6 +584,6 @@ body.search-mode .brand,body.search-mode .bottom-nav{display:none}
   <a href="#/installningar" data-match="#/installningar"></a>
 </nav>
 <div id="wheelLayer" hidden></div>
-<script src="app.js?v=1.41"></script>
+<script src="app.js?v=1.42"></script>
 </body>
 </html>

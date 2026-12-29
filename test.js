@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { STRINGS, t, detectLang, defaultState, normalizeState, favoriteIdFromHash, drinkIdFromHash,
-  scaleMl, normalizeServingCount, MAX_SERVINGS, convert, roundForUnit, formatNumber, formatOz, formatAmount, shuffle, freshFirst, advanceQueue,
+  scaleMl, normalizeServingCount, MAX_SERVINGS, convert, roundForUnit, formatNumber, formatOz, formatAmount, shuffle, freshFirst, likedTags, tasteThird, advanceQueue,
   swipeDirectionForKey,
   formatLineAmount, drinkAsText, batchText, citrusText,
   BASE_FILTERS, matchesFilters, canMake, filterDrinks, groupFamilies, deckCards, variantDiff, missingIngredients, mergeState, reconcileState, pulledState,
@@ -218,6 +218,10 @@ check(freshFirst(['c', 'a', 'b'], ['a', 'b', 'c']).join() === 'a,b,c' && freshFi
   'freshFirst: an all-seen deck stays shuffled, only the card just seen is moved off the top');
 check(freshFirst(['a', 'b'], []).join() === 'a,b' && freshFirst([], ['a']).length === 0, 'freshFirst: nothing seen or nothing to order is a no-op');
 const freshIn = ['b', 'a'];
+check(tasteThird(['a', 'b', 'c', 'd', 'e', 'f', 'g'], id => 'fg'.includes(id)).join() === 'a,b,f,c,d,g,e', 'tasteThird: every third card is the next liked one, the rest keep their order');
+check(tasteThird(['a', 'b', 'c', 'd'], () => false).join() === 'a,b,c,d', 'tasteThird: nothing liked leaves the shuffle as it was');
+const tasted = [['x', ['sour', 'dry']], ['y', ['sour']], ['z', ['sweet']]].map(([id, tags]) => ({ id, tags }));
+check(likedTags(tasted, ['x', 'y']).join() === 'sour,dry' && likedTags(tasted, []).length === 0, 'likedTags: the most common tags of the saved drinks, none for a guest without favorites');
 check(freshFirst(freshIn, ['b']).join() === 'a,b' && freshIn.join() === 'b,a', 'freshFirst: does not mutate input');
 const queue = ['a', 'b', 'c'];
 check(advanceQueue(queue, false).join() === 'b,c,a', 'advanceQueue: skip moves top to back');
@@ -537,9 +541,9 @@ const workerSource = fs.readFileSync(path.join(__dirname, 'worker', 'worker.js')
 // shopping help), decided by the agent in chunk mode and listed for the owner in HANDOFF.md
 // Mät LF-storleken, alltså det git lagrar och GitHub Pages levererar. En Windows-
 // arbetskopia checkas ut med CRLF och lägger på ~1,8 kB som aldrig deployas.
-check(Buffer.byteLength(appSource.split('\r').join('')) < 195000, // bumped 190kB -> 195kB 2026-12-23: shared browser, two tabs, blocked storage and focus fixes; bumped 185kB -> 190kB 2026-11-01: alcohol-free and punch chips, serves default, scrollable variant row
-  'bundle budget: app.js stays under 195 kB unminified');
-check(appSource.includes('deckQueue = freshFirst(shuffle(deckIds()), seenTop);') && appSource.split('seenTop').length === 8,
+check(Buffer.byteLength(appSource.split('\r').join('')) < 200000, // bumped 195kB -> 200kB 2026-12-29: quick start At home with the drinks that can be mixed, best next bottle, every third card by taste; bumped 190kB -> 195kB 2026-12-23: shared browser, two tabs, blocked storage and focus fixes; bumped 185kB -> 190kB 2026-11-01: alcohol-free and punch chips, serves default, scrollable variant row
+  'bundle budget: app.js stays under 200 kB unminified');
+check(appSource.includes('freshFirst(shuffle(deckIds()), seenTop)') && appSource.split('seenTop').length === 8,
   'deck: a new shuffle is biased away from the recent top cards of this visit, which live in memory only (declared, read once, written in flyOff)');
 check(appSource.includes('if (navigator.vibrate) navigator.vibrate(12);'), 'deck: saving a card gives one short haptic where supported');
 // T6: own authDomain on buildapp.se (same site, so a redirect survives blocked third-party storage),
@@ -1175,6 +1179,27 @@ check(shop.find(x => x.id === 'mint').opens.join() === 'mojito' && shop.find(x =
 check(onShelf(ING.gin) && onShelf(ING.champagne) && onShelf(ING['angostura-bitters']) && !onShelf(ING.lime) && !onShelf(ING['sugar-syrup']),
   'shelves: spirits, liqueurs, bitters and wine are the bar cabinet, the rest is other ingredients');
 
+// the quick start At home: things a person owns, each once, named in both languages, and the drinks they give
+{
+  const { QUICK_START, STRINGS } = require('./app.js');
+  check(QUICK_START.length === 20 && new Set(QUICK_START).size === 20 && QUICK_START.every(id => ING[id] && !ING[id].form && ING[id].en && ING[id].sv),
+    'quick start: 20 ingredients a person can own, each once, with a name in both languages');
+  check(['home_start', 'home_start_lead', 'home_can'].every(key => STRINGS.en[key] && STRINGS.sv[key] && STRINGS.en[key] !== STRINGS.sv[key]),
+    'quick start: texts in both languages');
+  const cards = have => deckCards(data.drinks, data.families, {}, new Set(have), [], ING).join();
+  check(cards([]) === '' && cards(['gin']) === '' && cards(['gin', 'tonic-water']) === 'gin-and-tonic' && cards(['gin', 'campari', 'sweet-vermouth']) === 'negroni' &&
+    cards(['white-rum', 'lime', 'white-sugar']) === 'daiquiri', 'quick start: the first taps give the drinks they should');
+  // the best next bottle promises cards, the way the count and the row under the chips do: never a variant of a drink already there
+  const { findNextBottle } = require('./app.js');
+  const next = have => findNextBottle(data.drinks, data.families, new Set(have), [], ING);
+  const count = have => deckCards(data.drinks, data.families, {}, new Set(have), [], ING).length;
+  check(next(['gin']).id === 'dry-vermouth' && next(['gin']).opens.join() === 'dry-martini', 'next bottle: variants of one drink are promised once');
+  check(next(['vodka', 'dry-vermouth']).id !== 'gin' && next(QUICK_START).id !== 'alcohol-free-gin', 'next bottle: a bottle that only gives variants of mixable drinks is not the best one');
+  check(next([]) === null || next([]).opens.length > 0, 'next bottle: null when no bottle completes a drink');
+  const homes = QUICK_START.flatMap((a, i) => QUICK_START.slice(i + 1).map((b, j) => [a, b].concat(QUICK_START.slice(0, (i + j) % 12))));
+  check(homes.every(have => { const best = next(have); return !best || count(have.concat(best.id)) - count(have) === best.opens.length; }),
+    'next bottle: buying it raises the count by exactly the number promised');
+}
 
 // ---------- mutationstest 2026-11-04: tester mot Stryker-mutanter som överlevde (stryker.config.json) ----------
 {

@@ -2,10 +2,47 @@
 schemaVersion: 1
 status: active
 currentGoal: At home and the optional Flaskor link (ADR 0001) are live since 2026-10-06, owner QA remains
-nextAction: Nothing is waiting. PR #46 is live since 2026-12-28 (Worker 890b74fe, previous c3af46b3); the four new features in PR #41 need an owner decision
+nextAction: Merge slapp/2026-12-29 (quick start in At home, owner yes 2026-12-29) through a PR with green CI unless it is already on main, then verify live as described below. The four new features in PR #41 need an owner decision
 blockers: []
-reviewedAt: 2026-12-28
+reviewedAt: 2026-12-29
 ---
+## 2026-12-29: släppgren `slapp/2026-12-29`, live när den ligger på `main`
+
+Ägaren sa ja till snabbstarten i Hemma 2026-12-29. Grenen är `forska2-prov/2026-12-29` (som innehåller `forska2/2026-12-29`) plus Architecture-avsnittet i CONTEXT.md, kompletterat mot koden. Bara den statiska sajten ändras: Workern, D1, `drinks.json`, `_headers`, CI och formatet på sparade data är orörda.
+
+- **Så släpps den:** `main` är skyddad och kräver en PR med grön check `tests`. Squash-merge publicerar direkt via GitHub Pages, utan att vänta på CI-körningen på `main`.
+- **Kontroll live:** vänta tills `index.html` på buildapp.se/sipdeck visar `app.js?v=1.42` innan den adressen hämtas, annars kan Cloudflare spara den gamla filen under det nya namnet i fyra timmar.
+- **Tillbaka:** återställ mergen i en ny PR och höj samtidigt till `app.js?v=1.43`, av samma skäl.
+- **Verifierat:** `npm test` 18 884 + Worker 49. Playwright 1.61.1 (CI:s version) i fem projekt: 425 gröna, 3 överhoppade, 2 röda: `other.spec.js:13` i WebKit och mobile-safari på Windows, röda även på `origin/main` här men gröna i CI på Linux. Genomgång på 393 och 1 280 px i ljust och mörkt: ny gäst, omladdning, gammalt `pantry` och nio ingredienser hemma, utan konsolfel och utan externa anrop.
+- **Inte kört:** riktig telefon och riktig inloggning.
+
+## 2026-12-29: granskning av snabbstarten i Hemma
+
+Lokal gren `forska2-prov/2026-12-29`, från `forska2/2026-12-29` (`1edafd5`), som den ersätter vid merge. Inte pushad, ingen deploy. Hela diffen mot `e262688` är läst: inget nytt beroende, inget externt anrop, ingen ändring av CSP, inloggning eller CI. Det som är live är samma `app.js` som `origin/main`.
+
+- **Rättat, "Bästa nästa flaska" lovade för mycket:** den räknade recept, medan räknaren och raden räknar kort. Vodka och torr vermouth gav rådet Gin ("Öppnar Dry Martini, Gibson"), men talet stod kvar på 1. Den som hade gin och tryckt på tio flaskor fick rådet Alkoholfri gin. `findNextBottle()` räknar nu nya kort, egna drinkar med, och flaskor som bara ger alkoholfria varianter kommer sist. Slumpade innehav ur de 20: före 1 202 av 2 761 fel tal, efter 0 av 2 892.
+- **Rättat, snabbstarten försvann när man tittat på en drink:** efter åtta tryck gav Tillbaka vyn med innehavet först. `homeStart` och `canAll` nollställs nu först när man går till en annan vy, inte när en drink öppnas. En omladdning med minst åtta ingredienser ger fortfarande innehavet först.
+- **Höll:** Chromium och WebKit på 393 och 1 280 px, tangentbord, dubbeltryck, alla 20, omladdning, gammalt `pantry`, trasigt `localStorage`, okända id:n och HTML i namn, svenska och engelska, mörkt läge. Inga konsolfel, inga externa anrop.
+- **Verifierat:** `npm test` 18 884 + Worker 49. Playwright 1.64.1 i fem projekt: 424 gröna, 3 överhoppade, 3 röda. Samma tre är röda på `origin/main`. `app.js` 198,5 kB av 200.
+- **Fynd, inte åtgärdat (finns live):** en drink som öppnas från en nedrullad lista visas nedrullad, se BACKLOG.
+- **Inte kört:** riktig telefon och riktig inloggning.
+
+## 2026-12-29: snabbstart i Hemma
+
+Lokal gren `forska2/2026-12-29` i `C:/dev/_wt/sipdeck-1229e`, från `origin/main` (`e262688`). Inte pushad, ingen PR, ingen deploy: merge till `main` når riktiga användare och väntar på ägarens ja. Workern, D1 och formatet på sparade data är oförändrade.
+
+- **Snabbstart:** den som öppnar Hemma med färre än 8 ingredienser och utan Flaskor-koppling får 20 vanliga flaskor och tillbehör att trycka på (`QUICK_START` i `app.js`). Under dem visas drinkarna som går att blanda, med bild (`#homeCan`), och bästa nästa flaska (`#homeNext`). Valet görs när Hemma öppnas (`homeStart`) och gäller tills man lämnar vyn, så panelen försvinner inte vid åttonde trycket.
+- **Alla andra** har kvar ordningen med innehavet först och får `#homeCan` efter "Nästan klart".
+- **En väg för varje markering:** `markHome()` används av knapparna, kryssrutorna och krysset. `patchHome()` ändrar bara `aria-pressed` på knapparna och behåller drinkkort som redan visas, så bilderna blinkar inte.
+- **Val:** `#pantryCount` räknar nu kort, inte recept (alla 20: 26 kort, 32 recept). Annars hade två olika tal stått på samma sida, och kortlekens "Kan blanda" räknar redan så.
+- **Tillbaka** från en drink som öppnats i Hemma går till Hemma. Förut ledde drinkens egen knapp till kortleken, även från "Nästan klart".
+- **Tillagt utöver uppdraget:** "Visa alla" på raden med drinkar, samma knapp som på "Nästan klart", eftersom raden saknar rullningslist och inte går att dra med mus.
+- **Följer med från `e78109c`** (cherry-pick, godkänt av ägaren 2026-12-02): vart tredje kort efter smak, bästa nästa flaska, långa meddelanden radbryts. Föräldern `5db2787` (lagring och synk, gren `kvot/2026-12-26`) är **inte** med och är fortfarande inte mergad.
+- **Budget:** `app.js` 197,4 kB, taket höjt 195 till 200 kB. `app.js?v=1.42`.
+- **Verifierat:** `npm test` 18 881 + Worker 49. e2e i installerad Chrome 86 av 86. Firefox, WebKit och två mobilprofiler (Playwright 1.64.1): kvar är tre röda som inte rör ändringen, `custom.spec.js:46` i Firefox och `other.spec.js:13` i WebKit och mobile-safari (Safari ger inte fokus åt en klickad kontroll). Skärmbilder på 393 och 1 280 px, ljust och mörkt, med 0, 2 och 8 markeringar, granskade. Inga konsolfel, inga anrop utanför den egna adressen som gäst.
+- **Inte kört:** riktig telefon och riktig inloggning.
+- **Känt:** på en låg telefonskärm hamnar drinkarna under skärmkanten, då syns bara räknaren överst ändras. På 393 × 852 px ryms det första kortet.
+
 ## 2026-12-23, omgång 5: oberoende granskning av dagens ändringar, live sedan 2026-12-28 (#46)
 
 Lokal gren `kvot5/2026-12-23`, bygger på `kvot3/2026-12-23` och ersätter den vid merge. Inte pushad: väntar på ägarens ja. Workern är oförändrad. Hela diffen mot `6ae3d26` är läst, och fynden står i BACKLOG §Kvotbatch 2026-12-23, omgång 5.

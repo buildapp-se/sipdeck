@@ -356,6 +356,12 @@ curated: user input reaches `drinks.json` only through the suggestion review bel
 - **L3 View.** `#/hemma` (and the old `#/skafferi`): the count, holdings by shelf with their sources, Almost
   there, the Flaskor card, search by ingredient name in both languages or by product name, the full grouped
   list folded away, shopping help. `#/med/<fields>` lists the drinks an ingredient or a bottle helps with.
+  Built 2026-12-29, live once `slapp/2026-12-29` is on `main`: the drinks that can be mixed now, with pictures, after
+  Almost there; the count and that row both count one card per family, as the deck does. Opened with fewer than 8
+  ingredients and no Flaskor link, the view starts with 20 common bottles to tap (`QUICK_START`), the mixable drinks
+  and the best next bottle right below. ADR 0001 puts holdings first: here the pressed chips are the holdings. The
+  choice is made on entry and kept until the person goes to another view; opening a drink and coming back keeps it.
+  The best next bottle promises new cards (`findNextBottle`), so its number is what the count rises by.
 - **L4 Flaskor.** Optional. `products` in `drinks.json` is the ordered, reviewed rule list that says which
   ingredient a bottle gives: a string is certain, a list is the person's choice, `null` gives none, and an
   unmatched spirit is kept unclassified. Bottles are a cached snapshot per signed-in account, never synced.

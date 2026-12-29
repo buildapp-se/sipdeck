@@ -338,6 +338,26 @@ Kodgranskning av `5df59d8` (origin/main plus Playwright-uppdateringen) med Gemin
 
 Sunt enligt granskningen och stickprov: alla D1-frågor parametriserade och avgränsade av `claims.sub`; JWT med fast RS256 och `aud`/`iss`/`exp`/`iat`/`auth_time`; admin-token jämförs som SHA-256; `esc()` på allt i `innerHTML`; CORS `*` utan cookies; storleksgränser på alla PUT/POST; ingen SSRF.
 
+## Snabbstart i Hemma 2026-12-29
+
+På grenen `slapp/2026-12-29`, live när den ligger på `main`. Bevis och val står i HANDOFF.
+
+- [x] (byggt 2026-12-29, `tests/home.spec.js` och `test.js` gröna) **Snabbstart:** en ny gäst trycker på Gin och Tonic water i Hemma och ser Gin and Tonic med bild, utan att skriva eller logga in.
+- [x] (byggt 2026-12-26 i `e78109c`, med på grenen) **Bästa nästa flaska** räknad på hela katalogen.
+- [x] (rättat 2026-12-29, test i `test.js` rött utan ändringen) **Bästa nästa flaska lovade drinkar som inte gav något nytt kort**, till exempel Alkoholfri gin till den som har gin.
+- [x] (rättat 2026-12-29, test i `tests/home.spec.js` rött utan ändringen) **Snabbstarten försvann** när man öppnade en drink och gick tillbaka efter åtta tryck.
+- [ ] `[P2]` **En drink som öppnas från en nedrullad lista visas nedrullad.** Mätt 2026-12-29 i WebKit på 393 × 700 px, lika på `origin/main`: från Favoriter och från Nästan klart hamnar Tillbaka 553 px ovanför skärmen. Rättning: börja överst när en drink öppnas och återställ listans läge vid Tillbaka (`render()` i `app.js`).
+- [x] (ja 2026-12-29) **Ägaren:** släpp snabbstarten. Grenen tar också med vart tredje kort efter smak.
+- [ ] `[P3]` **Ägaren, smak:** är de 20 flaskorna rätt för en svensk hemmabar, och är det bra att snabbstarten ligger före innehavet för den som har färre än 8 ingredienser?
+
+Bortvalt i samma jämförelse med andra drinkappar:
+
+- [ ] `needs-triage` PR #41 (dela, liknande drinkar, vatten i sats, en sida per drink) är byggd men behöver ägarens klicktest och en uppdatering mot `main`. En provmerge gav konflikter i `app.js`, `test.js` och `HANDOFF.md`.
+- [ ] `needs-triage` Märket "Provad" och en egen anteckning på favoriter (ägaren har sagt ja). Synkade anteckningar kräver att Workern deployas före appen.
+- [ ] `needs-triage` Fyll i en egen drink från en receptlänk (ägaren har sagt ja). Kräver en ny väg i Workern som hämtar andra webbplatser.
+- [ ] `needs-triage` Kvällens meny med gemensam inköpslista. Ägaren svarade "kanske", alltså inte godkänt.
+- [ ] `needs-triage` Filter på stil och styrka i kortleken. Taggarna finns, men chipraden är full, så det är ett designval. Samma sak som "Richer filter UI" ovan.
+
 ## Kvotbatch 2026-12-23
 
 - [x] `[P2]` (rättat 2026-12-23 på grenen `kvot/2026-12-23`, inte live före merge; test i `tests/other.spec.js`, rött utan ändringen) En öppnad drink visade och annonserade rubriken "Favoriter" även när den inte var sparad, och alla vyer hade sidtiteln "Sipdeck".

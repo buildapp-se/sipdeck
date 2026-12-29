@@ -160,6 +160,10 @@ _Avoid_: Flick, throw
 
 Static site with no build step; the Worker only holds signed-in state. Accounts are optional.
 
+- `app.js` holds everything the browser does. Its pure functions (matching, deck order, At home, best next bottle) are exported above the page code, so `node test.js` runs them without a browser.
+- The browser keeps its own copy in `localStorage`. Signed in, `/state` syncs favorites, settings and At home, and `/drinks` syncs own drinks; those routes only reach the account in the verified token.
+- A suggestion reaches `drinks.json` only through the owner: `scripts/suggestions.js` fetches it with the admin key, and the edit is a normal commit.
+
 ```mermaid
 graph LR
   USER[Browser]
@@ -181,6 +185,7 @@ graph LR
     MAIL[Email to owner]
   end
 
+  CURATOR[Owner, scripts/suggestions.js]
   FLASKOR[Flaskor Worker]
   JWKS[Google JWKS]
 
@@ -193,6 +198,8 @@ graph LR
   W --> D1
   W --> MAIL
   CRON --> D1
+  CURATOR -->|admin key| W
+  CURATOR -.->|reviewed by hand| DATA
   PAGE -->|optional link| FLASKOR
 ```
 
@@ -200,7 +207,7 @@ graph LR
 
 - Auth: Firebase Auth (Google and email/password), optional; the Worker verifies the ID token
 - Backend: Cloudflare Worker `sipdeck-api` (`worker/worker.js`) with an hourly cron and email to the owner
-- Database: Cloudflare D1 `sipdeck` (favorites and At home per account)
+- Database: Cloudflare D1 `sipdeck` (favorites, settings, At home and own drinks per account; suggestions)
 - Frontend: vanilla HTML, CSS and JS, no framework, no build step
 - Code: JavaScript
 - Tests: `node test.js`, Worker tests, Playwright e2e in CI
