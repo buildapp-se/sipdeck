@@ -585,6 +585,17 @@ function homeGives(ings) {
     .forEach(by => (out[by] = out[by] || []).push(id)));
   return out;
 }
+// the bar cabinet purchase that adds the most cards, one per family as everywhere else, or null. A family that
+// can be mixed already adds nothing: a variant of it is no reason to buy a bottle. Alcohol-free variants are not
+// pushed on anyone (owner 2026-11-01), so a bottle that only gives those comes last.
+function findNextBottle(drinks, families, pantry, favorites, ings) {
+  const have = asSet(pantry), now = new Set(filterDrinks(drinks, {}, have, ings).map(familyKey));
+  const rest = drinks.filter(d => !now.has(familyKey(d))), byId = new Map(rest.map(d => [d.id, d]));
+  const strong = x => x.opens.filter(id => !(byId.get(id).family && matchesFilters(byId.get(id), { alcoholFree: true }))).length;
+  return shopping(rest, have, ings).filter(x => x.opens.length && onShelf(ings[x.id]))
+    .map(x => ({ id: x.id, opens: deckCards(rest, families, {}, new Set(have).add(x.id), favorites, ings) }))
+    .sort((a, b) => strong(b) - strong(a) || b.opens.length - a.opens.length)[0] || null;
+}
 // the quick start At home: common bottles and mixers to tap, in the order they are shown
 const QUICK_START = ['vodka', 'gin', 'white-rum', 'tequila-blanco', 'bourbon', 'cognac', 'triple-sec', 'campari', 'sweet-vermouth', 'dry-vermouth',
   'amaretto', 'coffee-liqueur', 'lemon', 'lime', 'mint', 'white-sugar', 'soda-water', 'tonic-water', 'cola', 'prosecco'];
@@ -1046,7 +1057,7 @@ if (typeof module !== 'undefined') module.exports = {
   formatLineAmount, drinkAsText, batchText, citrusText,
   shuffle, freshFirst, likedTags, tasteThird, advanceQueue, swipeDirectionForKey, BASE_FILTERS, matchesFilters, canMake, filterDrinks,
   groupFamilies, deckCards, variantDiff,
-  normalizeHome, coverage, swapFor, bridgeHome, classify, bottleKey, homeSources, homeGives, QUICK_START, shopping, fold, onShelf,
+  normalizeHome, coverage, swapFor, bridgeHome, classify, bottleKey, homeSources, homeGives, QUICK_START, shopping, findNextBottle, fold, onShelf,
   missingIngredients, mergeState, searchHaystack, matchesSearch, ingredientCounts, authErrorKey, AUTH_ERRORS,
   normalizeServingCount, MAX_SERVINGS,
   reconcileState, pulledState,
@@ -2158,9 +2169,9 @@ if (typeof document !== 'undefined') (function () {
   }
   const drinkName = id => (db.drinks.find(d => d.id === id) || {}).name;
 
-  // over the whole catalog, bar cabinet only; an empty home is "not using it", as for the drinks almost there
+  // over every drink, own ones too, as the count above; an empty home is "not using it", as for the drinks almost there
   function bestMarkup() {
-    const h = have(), best = h.size ? shopping(db.catalog, h, db.ingredients).find(x => x.opens.length && onShelf(db.ingredients[x.id])) : null;
+    const h = have(), best = h.size ? findNextBottle(db.drinks, db.families, h, state.favorites, db.ingredients) : null;
     return best ? `<div id="homeBest"><h3 class="home-sub">${esc(t(lang(), 'shop_best'))}</h3>${shopRow(best, t(lang(), best.opens.length > 3 ? 'shop_best_many' : 'shop_opens')
       .replace('{n}', best.opens.length).replace('{names}', best.opens.slice(0, 3).map(drinkName).join(', ')))}</div>` : '';
   }
@@ -2916,8 +2927,9 @@ if (typeof document !== 'undefined') (function () {
     document.body.classList.toggle('wheel-mode', isWheel);
     document.body.classList.toggle('search-mode', route.view === viewSearch);
     if (route.view !== viewSearch && detailId === null) searchQuery = ''; // survives fav detail peek
-    if (route.view !== viewHome) { pantryQuery = ''; almostAll = canAll = false; flaskorNote = ''; homeStart = null; }
+    if (route.view !== viewHome) { pantryQuery = ''; almostAll = false; flaskorNote = ''; }
     else if (hash !== lastRouteHash) refreshFlaskor(); // opening At home fetches the bottles, within the cache window
+    if (route.view !== viewHome && detailId === null) { canAll = false; homeStart = null; } // survives fav detail peek
     if (route.view === viewFavorites) {
       if (detailId !== favOpenId) favChecked = new Set();
       favOpenId = detailId;

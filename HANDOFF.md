@@ -2,10 +2,21 @@
 schemaVersion: 1
 status: active
 currentGoal: At home and the optional Flaskor link (ADR 0001) are live since 2026-10-06, owner QA remains
-nextAction: Owner says yes or no to merging the local branch forska2/2026-12-29 (quick start in At home, not live); the four new features in PR #41 also need an owner decision. PR #46 is live since 2026-12-28 (Worker 890b74fe, previous c3af46b3)
+nextAction: Owner says yes or no to merging the local branch forska2-prov/2026-12-29 (quick start in At home plus the review fixes, contains forska2/2026-12-29, not live); the four new features in PR #41 also need an owner decision. PR #46 is live since 2026-12-28 (Worker 890b74fe, previous c3af46b3)
 blockers: []
 reviewedAt: 2026-12-29
 ---
+## 2026-12-29: granskning av snabbstarten i Hemma, INTE live
+
+Lokal gren `forska2-prov/2026-12-29`, från `forska2/2026-12-29` (`1edafd5`), som den ersätter vid merge. Inte pushad, ingen deploy. Hela diffen mot `e262688` är läst: inget nytt beroende, inget externt anrop, ingen ändring av CSP, inloggning eller CI. Det som är live är samma `app.js` som `origin/main`.
+
+- **Rättat, "Bästa nästa flaska" lovade för mycket:** den räknade recept, medan räknaren och raden räknar kort. Vodka och torr vermouth gav rådet Gin ("Öppnar Dry Martini, Gibson"), men talet stod kvar på 1. Den som hade gin och tryckt på tio flaskor fick rådet Alkoholfri gin. `findNextBottle()` räknar nu nya kort, egna drinkar med, och flaskor som bara ger alkoholfria varianter kommer sist. Slumpade innehav ur de 20: före 1 202 av 2 761 fel tal, efter 0 av 2 892.
+- **Rättat, snabbstarten försvann när man tittat på en drink:** efter åtta tryck gav Tillbaka vyn med innehavet först. `homeStart` och `canAll` nollställs nu först när man går till en annan vy, inte när en drink öppnas. En omladdning med minst åtta ingredienser ger fortfarande innehavet först.
+- **Höll:** Chromium och WebKit på 393 och 1 280 px, tangentbord, dubbeltryck, alla 20, omladdning, gammalt `pantry`, trasigt `localStorage`, okända id:n och HTML i namn, svenska och engelska, mörkt läge. Inga konsolfel, inga externa anrop.
+- **Verifierat:** `npm test` 18 884 + Worker 49. Playwright 1.64.1 i fem projekt: 424 gröna, 3 överhoppade, 3 röda. Samma tre är röda på `origin/main`. `app.js` 198,5 kB av 200.
+- **Fynd, inte åtgärdat (finns live):** en drink som öppnas från en nedrullad lista visas nedrullad, se BACKLOG.
+- **Inte kört:** riktig telefon och riktig inloggning.
+
 ## 2026-12-29: snabbstart i Hemma, INTE live
 
 Lokal gren `forska2/2026-12-29` i `C:/dev/_wt/sipdeck-1229e`, från `origin/main` (`e262688`). Inte pushad, ingen PR, ingen deploy: merge till `main` når riktiga användare och väntar på ägarens ja. Workern, D1 och formatet på sparade data är oförändrade.

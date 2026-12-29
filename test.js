@@ -1189,7 +1189,16 @@ check(onShelf(ING.gin) && onShelf(ING.champagne) && onShelf(ING['angostura-bitte
   const cards = have => deckCards(data.drinks, data.families, {}, new Set(have), [], ING).join();
   check(cards([]) === '' && cards(['gin']) === '' && cards(['gin', 'tonic-water']) === 'gin-and-tonic' && cards(['gin', 'campari', 'sweet-vermouth']) === 'negroni' &&
     cards(['white-rum', 'lime', 'white-sugar']) === 'daiquiri', 'quick start: the first taps give the drinks they should');
-  check(shopping(data.drinks, ['gin'], ING).some(x => x.opens.length && onShelf(ING[x.id])), 'quick start: gin alone already has a best next bottle');
+  // the best next bottle promises cards, the way the count and the row under the chips do: never a variant of a drink already there
+  const { findNextBottle } = require('./app.js');
+  const next = have => findNextBottle(data.drinks, data.families, new Set(have), [], ING);
+  const count = have => deckCards(data.drinks, data.families, {}, new Set(have), [], ING).length;
+  check(next(['gin']).id === 'dry-vermouth' && next(['gin']).opens.join() === 'dry-martini', 'next bottle: variants of one drink are promised once');
+  check(next(['vodka', 'dry-vermouth']).id !== 'gin' && next(QUICK_START).id !== 'alcohol-free-gin', 'next bottle: a bottle that only gives variants of mixable drinks is not the best one');
+  check(next([]) === null || next([]).opens.length > 0, 'next bottle: null when no bottle completes a drink');
+  const homes = QUICK_START.flatMap((a, i) => QUICK_START.slice(i + 1).map((b, j) => [a, b].concat(QUICK_START.slice(0, (i + j) % 12))));
+  check(homes.every(have => { const best = next(have); return !best || count(have.concat(best.id)) - count(have) === best.opens.length; }),
+    'next bottle: buying it raises the count by exactly the number promised');
 }
 
 // ---------- mutationstest 2026-11-04: tester mot Stryker-mutanter som överlevde (stryker.config.json) ----------

@@ -467,6 +467,11 @@ test('quick start stays past eight taps and a background change, and is gone on 
   await expect(chip(page, 'vodka')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#homeStart')).toBeVisible();
 
+  await page.locator('#homeCan .home-can-row').first().click(); // a look at a drink is not leaving: same view on the way back
+  await page.locator('#favClose').click();
+  await expect(page.locator('#homeStart')).toBeVisible();
+  await expect(page.locator('#homeCan .pantry-almost-list')).toHaveClass(/ all/);
+
   await page.locator('#nav a[href="#/"]').click();
   await page.locator('#nav a[href="#/hemma"]').click();
   await expect(page.locator('#homeHave .home-row')).toHaveCount(9);
