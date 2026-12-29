@@ -2,10 +2,26 @@
 schemaVersion: 1
 status: active
 currentGoal: At home and the optional Flaskor link (ADR 0001) are live since 2026-10-06, owner QA remains
-nextAction: Nothing is waiting. PR #46 is live since 2026-12-28 (Worker 890b74fe, previous c3af46b3); the four new features in PR #41 need an owner decision
+nextAction: Owner says yes or no to merging the local branch forska2/2026-12-29 (quick start in At home, not live); the four new features in PR #41 also need an owner decision. PR #46 is live since 2026-12-28 (Worker 890b74fe, previous c3af46b3)
 blockers: []
-reviewedAt: 2026-12-28
+reviewedAt: 2026-12-29
 ---
+## 2026-12-29: snabbstart i Hemma, INTE live
+
+Lokal gren `forska2/2026-12-29` i `C:/dev/_wt/sipdeck-1229e`, från `origin/main` (`e262688`). Inte pushad, ingen PR, ingen deploy: merge till `main` når riktiga användare och väntar på ägarens ja. Workern, D1 och formatet på sparade data är oförändrade.
+
+- **Snabbstart:** den som öppnar Hemma med färre än 8 ingredienser och utan Flaskor-koppling får 20 vanliga flaskor och tillbehör att trycka på (`QUICK_START` i `app.js`). Under dem visas drinkarna som går att blanda, med bild (`#homeCan`), och bästa nästa flaska (`#homeNext`). Valet görs när Hemma öppnas (`homeStart`) och gäller tills man lämnar vyn, så panelen försvinner inte vid åttonde trycket.
+- **Alla andra** har kvar ordningen med innehavet först och får `#homeCan` efter "Nästan klart".
+- **En väg för varje markering:** `markHome()` används av knapparna, kryssrutorna och krysset. `patchHome()` ändrar bara `aria-pressed` på knapparna och behåller drinkkort som redan visas, så bilderna blinkar inte.
+- **Val:** `#pantryCount` räknar nu kort, inte recept (alla 20: 26 kort, 32 recept). Annars hade två olika tal stått på samma sida, och kortlekens "Kan blanda" räknar redan så.
+- **Tillbaka** från en drink som öppnats i Hemma går till Hemma. Förut ledde drinkens egen knapp till kortleken, även från "Nästan klart".
+- **Tillagt utöver uppdraget:** "Visa alla" på raden med drinkar, samma knapp som på "Nästan klart", eftersom raden saknar rullningslist och inte går att dra med mus.
+- **Följer med från `e78109c`** (cherry-pick, godkänt av ägaren 2026-12-02): vart tredje kort efter smak, bästa nästa flaska, långa meddelanden radbryts. Föräldern `5db2787` (lagring och synk, gren `kvot/2026-12-26`) är **inte** med och är fortfarande inte mergad.
+- **Budget:** `app.js` 197,4 kB, taket höjt 195 till 200 kB. `app.js?v=1.42`.
+- **Verifierat:** `npm test` 18 881 + Worker 49. e2e i installerad Chrome 86 av 86. Firefox, WebKit och två mobilprofiler (Playwright 1.64.1): kvar är tre röda som inte rör ändringen, `custom.spec.js:46` i Firefox och `other.spec.js:13` i WebKit och mobile-safari (Safari ger inte fokus åt en klickad kontroll). Skärmbilder på 393 och 1 280 px, ljust och mörkt, med 0, 2 och 8 markeringar, granskade. Inga konsolfel, inga anrop utanför den egna adressen som gäst.
+- **Inte kört:** riktig telefon och riktig inloggning.
+- **Känt:** på en låg telefonskärm hamnar drinkarna under skärmkanten, då syns bara räknaren överst ändras. På 393 × 852 px ryms det första kortet.
+
 ## 2026-12-23, omgång 5: oberoende granskning av dagens ändringar, live sedan 2026-12-28 (#46)
 
 Lokal gren `kvot5/2026-12-23`, bygger på `kvot3/2026-12-23` och ersätter den vid merge. Inte pushad: väntar på ägarens ja. Workern är oförändrad. Hela diffen mot `6ae3d26` är läst, och fynden står i BACKLOG §Kvotbatch 2026-12-23, omgång 5.

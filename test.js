@@ -541,8 +541,8 @@ const workerSource = fs.readFileSync(path.join(__dirname, 'worker', 'worker.js')
 // shopping help), decided by the agent in chunk mode and listed for the owner in HANDOFF.md
 // Mät LF-storleken, alltså det git lagrar och GitHub Pages levererar. En Windows-
 // arbetskopia checkas ut med CRLF och lägger på ~1,8 kB som aldrig deployas.
-check(Buffer.byteLength(appSource.split('\r').join('')) < 195000, // bumped 190kB -> 195kB 2026-12-23: shared browser, two tabs, blocked storage and focus fixes; bumped 185kB -> 190kB 2026-11-01: alcohol-free and punch chips, serves default, scrollable variant row
-  'bundle budget: app.js stays under 195 kB unminified');
+check(Buffer.byteLength(appSource.split('\r').join('')) < 200000, // bumped 195kB -> 200kB 2026-12-29: quick start At home with the drinks that can be mixed, best next bottle, every third card by taste; bumped 190kB -> 195kB 2026-12-23: shared browser, two tabs, blocked storage and focus fixes; bumped 185kB -> 190kB 2026-11-01: alcohol-free and punch chips, serves default, scrollable variant row
+  'bundle budget: app.js stays under 200 kB unminified');
 check(appSource.includes('freshFirst(shuffle(deckIds()), seenTop)') && appSource.split('seenTop').length === 8,
   'deck: a new shuffle is biased away from the recent top cards of this visit, which live in memory only (declared, read once, written in flyOff)');
 check(appSource.includes('if (navigator.vibrate) navigator.vibrate(12);'), 'deck: saving a card gives one short haptic where supported');
@@ -1179,6 +1179,18 @@ check(shop.find(x => x.id === 'mint').opens.join() === 'mojito' && shop.find(x =
 check(onShelf(ING.gin) && onShelf(ING.champagne) && onShelf(ING['angostura-bitters']) && !onShelf(ING.lime) && !onShelf(ING['sugar-syrup']),
   'shelves: spirits, liqueurs, bitters and wine are the bar cabinet, the rest is other ingredients');
 
+// the quick start At home: things a person owns, each once, named in both languages, and the drinks they give
+{
+  const { QUICK_START, STRINGS } = require('./app.js');
+  check(QUICK_START.length === 20 && new Set(QUICK_START).size === 20 && QUICK_START.every(id => ING[id] && !ING[id].form && ING[id].en && ING[id].sv),
+    'quick start: 20 ingredients a person can own, each once, with a name in both languages');
+  check(['home_start', 'home_start_lead', 'home_can'].every(key => STRINGS.en[key] && STRINGS.sv[key] && STRINGS.en[key] !== STRINGS.sv[key]),
+    'quick start: texts in both languages');
+  const cards = have => deckCards(data.drinks, data.families, {}, new Set(have), [], ING).join();
+  check(cards([]) === '' && cards(['gin']) === '' && cards(['gin', 'tonic-water']) === 'gin-and-tonic' && cards(['gin', 'campari', 'sweet-vermouth']) === 'negroni' &&
+    cards(['white-rum', 'lime', 'white-sugar']) === 'daiquiri', 'quick start: the first taps give the drinks they should');
+  check(shopping(data.drinks, ['gin'], ING).some(x => x.opens.length && onShelf(ING[x.id])), 'quick start: gin alone already has a best next bottle');
+}
 
 // ---------- mutationstest 2026-11-04: tester mot Stryker-mutanter som överlevde (stryker.config.json) ----------
 {
